@@ -74,7 +74,7 @@
         <h2 class="font-bold mb-2">🕒 Kech kirish so'rovlari</h2>
         <template x-for="l in snap.late" :key="l.pid">
           <div class="flex flex-wrap items-center gap-3 py-2 border-t border-brand/20 first:border-0">
-            <div class="w-10 h-10 rounded-full overflow-hidden" x-avatar="l.avatar"></div>
+            <div class="w-10 h-10 rounded-full overflow-hidden" x-usericon="l.color"></div>
             <span class="flex-1 min-w-[160px]"><b x-text="l.name"></b> (<span x-text="l.school_class"></span>) testga kirmoqchi — <span x-text="l.time"></span></span>
             <input type="number" min="0" placeholder="+daq." x-model="lateExtra[l.pid]" class="input !w-20 !py-1" title="Qo'shimcha vaqt (daqiqa)">
             <button @click="decideLate(l.pid, true)" class="btn-3d btn-ok sm">Ruxsat berish</button>
@@ -99,7 +99,7 @@
         <template x-for="p in filtered" :key="p.id">
           <div class="rounded-2xl border-2 p-3 transition bg-card" :class="cardClass(p)">
             <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-full overflow-hidden flex-none anim-pop" x-avatar="p.avatar"></div>
+              <div class="w-12 h-12 rounded-full overflow-hidden flex-none anim-pop" x-usericon="p.color"></div>
               <div class="min-w-0 flex-1">
                 <div class="font-bold truncate" x-text="p.name"></div>
                 <div class="text-xs muted"><span x-text="p.school_class"></span> <span x-show="p.is_late" class="chip !py-0 !px-1.5 !text-[10px] !bg-brand/20">kech</span> <span x-show="p.violations" class="chip !py-0 !px-1.5 !text-[10px] !bg-bad/20 !text-bad-dark" x-text="'⚠ '+p.violations"></span></div>

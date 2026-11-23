@@ -2,16 +2,30 @@
 {% block title %}Sinflar — Bilimdon{% endblock %}
 {% block content %}
 <h1 class="text-2xl font-extrabold mb-4">Sinflar ro'yxati</h1>
-<div class="card p-5 max-w-lg space-y-4">
-  <form method="post" class="flex gap-2">{% csrf_token %}
+<div class="card p-5 max-w-3xl space-y-4">
+  <form method="post" class="flex gap-2 max-w-lg">{% csrf_token %}
     <input name="name" placeholder="Masalan: 7-A" maxlength="20" class="input flex-1" required>
     <button class="btn-3d btn-brand sm">Qo'shish</button>
   </form>
-  <div class="flex flex-wrap gap-2">
+  <p class="text-sm muted">Har bir sinfning <b>sinf kodi</b> bor. O'quvchilar shu kod bilan o'zlari ro'yxatdan o'tadi. Kodni sinfga e'lon qiling.</p>
+
+  <ul class="divide-y divide-line">
     {% for c in classes %}
-    <form method="post" action="{% url 'class_delete' c.pk %}" onsubmit="return confirm('{{ c.name }} o\'chirilsinmi?')" class="chip !text-base !py-1.5">{% csrf_token %}{{ c.name }}
-      <button class="ml-1 text-bad-dark" aria-label="O'chirish">✕</button></form>
-    {% empty %}<p class="muted">Sinflar yo'q. O'quvchilar xonaga kirishi uchun sinf qo'shing.</p>{% endfor %}
-  </div>
+    <li class="py-3 flex flex-wrap items-center gap-3">
+      <span class="font-extrabold text-lg w-24">{{ c.name }}</span>
+      <span class="font-mono font-extrabold text-xl tracking-widest bg-brand/10 text-brand rounded-xl px-3 py-1 select-all" title="Sinf kodi">{{ c.code }}</span>
+      <form method="post" action="{% url 'class_settings' c.pk %}" onsubmit="return confirm('Yangi kod yaratilsinmi? Eski kod ishlamay qoladi (mavjud o\'quvchilarga ta\'sir qilmaydi).')">{% csrf_token %}
+        <button name="action" value="regenerate" class="text-xs underline muted">yangi kod</button></form>
+      <form method="post" action="{% url 'class_settings' c.pk %}" class="flex items-center gap-1.5 text-sm">{% csrf_token %}
+        <input type="hidden" name="action" value="approval">
+        <input type="hidden" name="value" value="{% if c.requires_approval %}0{% else %}1{% endif %}">
+        <button class="chip {% if c.requires_approval %}on{% endif %}" title="Yoqilsa, yangi o'quvchini o'qituvchi tasdiqlaydi">{% if c.requires_approval %}✓ Tasdiqlash yoqilgan{% else %}Tasdiqlash o'chiq{% endif %}</button>
+      </form>
+      <a href="{% url 'class_practice' c.pk %}" class="chip">📝 Mashq sozlamalari</a>
+      <form method="post" action="{% url 'class_delete' c.pk %}" onsubmit="return confirm('{{ c.name }} o\'chirilsinmi?')" class="ml-auto">{% csrf_token %}
+        <button class="text-bad-dark" aria-label="O'chirish">✕</button></form>
+    </li>
+    {% empty %}<li class="muted py-3">Sinflar yo'q. O'quvchilar ro'yxatdan o'tishi uchun sinf qo'shing.</li>{% endfor %}
+  </ul>
 </div>
 {% endblock %}

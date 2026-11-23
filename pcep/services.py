@@ -4,6 +4,9 @@ import random
 from django.db.models import Q
 from django.utils import timezone
 
+from students import stats as student_stats
+from students.auth import current_student
+
 from .models import PcepAttempt, PcepAttemptAnswer, PcepModule, PcepQuestion
 
 PASS_PERCENT = 70
@@ -29,7 +32,10 @@ def mixed_distribution(total, base=None):
 
 
 def attempts_for(request):
-    """Joriy foydalanuvchi (yoki sessiya)ning tugatilgan urinishlari."""
+    """Joriy o'quvchi (yoki o'qituvchi, yoki sessiya)ning urinishlari."""
+    student = current_student(request)
+    if student:
+        return PcepAttempt.objects.filter(student=student)
     if request.user.is_authenticated:
         return PcepAttempt.objects.filter(user=request.user)
     ids = request.session.get("pcep_attempts", [])
@@ -99,6 +105,7 @@ def create_attempt(request, kind, size=30, timed=False, module=None, only_ids=No
     if kind == "exam":
         timed = True
     attempt = PcepAttempt.objects.create(
+        student=current_student(request),
         user=request.user if request.user.is_authenticated else None,
         mode=kind,
         module=module,
@@ -118,6 +125,11 @@ def create_attempt(request, kind, size=30, timed=False, module=None, only_ids=No
 
 
 def can_access(request, attempt):
+    if attempt.student_id:
+        student = current_student(request)
+        if student and student.id == attempt.student_id:
+            return True
+        return request.user.is_authenticated  # o'qituvchi o'quvchi urinishini ko'ra oladi
     if attempt.user_id:
         return request.user.is_authenticated and request.user.id == attempt.user_id
     return attempt.id in request.session.get("pcep_attempts", [])
@@ -149,7 +161,21 @@ def finish_attempt(attempt):
     limit = time_limit(attempt)
     attempt.duration_seconds = min(spent, limit) if limit else spent
     attempt.save()
+    record_stats(attempt)
     return attempt
+
+
+def record_stats(attempt):
+    """O'quvchi statistikasi (StudentTopicStat): modul/bo'lim bo'yicha. Javobsiz savol — xato."""
+    if not attempt.student_id:
+        return
+    results = []
+    for a in attempt.answers.select_related("question__module"):
+        q = a.question
+        section = q.section or (str(q.module.number) if q.module else "")
+        if section:
+            results.append((None, section, a.is_correct))
+    student_stats.record_answers(attempt.student, student_stats.StudentTopicStat.Source.PCEP, results)
 
 
 def percent(correct, total):

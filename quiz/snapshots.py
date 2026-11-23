@@ -19,7 +19,7 @@ def pname(p):
 def projector_snapshot(room):
     """Proyektor uchun yengillashtirilgan holat: qoidabuzarlik/kech kirish so'rovlari yo'q."""
     snap = teacher_snapshot(room)
-    keep = ("id", "name", "school_class", "avatar", "status", "score", "rank", "answered", "correct", "frozen", "streak", "round", "in_round")
+    keep = ("id", "name", "school_class", "color", "status", "score", "rank", "answered", "correct", "frozen", "streak", "round", "in_round")
     snap["participants"] = [
         {k: p[k] for k in keep} | {"is_late": False, "violations": 0, "locked": False}
         for p in snap["participants"]
@@ -59,7 +59,7 @@ def teacher_snapshot(room):
                 "first_name": p.first_name,
                 "last_name": p.last_name,
                 "school_class": p.school_class.name,
-                "avatar": p.avatar,
+                "color": p.color,
                 "status": p.status,
                 "is_late": p.is_late,
                 "score": p.score,
@@ -102,7 +102,7 @@ def teacher_snapshot(room):
             "pid": p.id,
             "name": pname(p),
             "school_class": p.school_class.name,
-            "avatar": p.avatar,
+            "color": p.color,
             "time": _t(p.joined_at, "%H:%M"),
         }
         for p in parts

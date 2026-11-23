@@ -1,0 +1,90 @@
+{% extends "student/base.html" %}
+{% block title %}Mashq testi — Bilimdon{% endblock %}
+{% block content %}
+<h1 class="font-kid font-extrabold text-3xl mb-1">📝 Mashq testi</h1>
+<p class="muted mb-5 font-semibold">O'zing, istalgan vaqt, yolg'iz yech. Bu yerda reyting ham, vaqt bosimi ham yo'q.</p>
+
+{% if not enabled %}
+<div class="card p-6 text-center"><div class="text-5xl mb-2">🔒</div><p class="font-bold">O'qituvchi sinfing uchun mashq testini hozircha o'chirib qo'ygan.</p>
+  <p class="muted text-sm mt-1">PCEP va statistika bo'limlari ishlayveradi.</p></div>
+{% elif not subjects %}
+<div class="card p-6 text-center"><div class="text-5xl mb-2">📭</div><p class="font-bold">Hozircha ochiq mavzu yo'q.</p>
+  <p class="muted text-sm mt-1">O'qituvchi mavzularni ochganda shu yerda ko'rinadi.</p></div>
+{% else %}
+<div x-data="practiceSetup()" class="space-y-5">
+  {% csrf_token %}
+  {{ subjects|json_script:"subjects-data" }}
+
+  <div class="card p-4 flex flex-wrap items-center gap-3">
+    <div class="flex-1 min-w-[14rem]">
+      <div class="font-kid font-extrabold text-lg">🎯 Zaif mavzularim bo'yicha mashq</div>
+      <p class="text-sm muted">Tizim eng zaif 3 mavzuingni o'zi belgilab beradi.</p>
+    </div>
+    <button class="btn-3d btn-sun" @click="startWeak" :disabled="busy || !{{ has_weak|yesno:'true,false' }}">Boshlash</button>
+  </div>
+  {% if not has_weak %}<p class="text-sm muted -mt-3">Zaif mavzu aniqlanishi uchun avval bir nechta test yech (mavzuda kamida 5 ta javob kerak).</p>{% endif %}
+
+  <div class="space-y-4">
+    <template x-for="s in subjects" :key="s.name">
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-kid font-extrabold text-xl" x-text="s.name"></h2>
+          <button type="button" class="text-sm font-bold text-brand underline" @click="toggleAll(s)" x-text="allOn(s) ? 'Belgini olish' : 'Hammasini belgilash'"></button>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-2">
+          <template x-for="t in s.topics" :key="t.id">
+            <label class="flex items-center gap-3 rounded-2xl border-2 px-3 py-2 cursor-pointer transition" :class="picked.includes(t.id) ? 'border-brand bg-brand/10' : 'border-line hover:border-brand/50'">
+              <input type="checkbox" class="w-5 h-5 accent-[#6C3BFF]" :value="t.id" x-model.number="picked">
+              <span class="flex-1 min-w-0"><span class="block font-bold truncate" x-text="t.name"></span>
+                <span class="block text-xs muted"><span x-text="t.n"></span> ta savol · <span x-text="t.percent === null ? 'hali yechilmagan' : 'sening natijang: ' + t.percent + '%'"></span></span></span>
+            </label>
+          </template>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <div class="card p-4 space-y-4">
+    <div>
+      <div class="flex justify-between font-bold"><label for="cnt">Savollar soni</label><span class="font-kid text-2xl text-brand" x-text="count"></span></div>
+      <input id="cnt" type="range" min="{{ min_q }}" max="{{ max_q }}" step="5" x-model.number="count" class="w-full accent-[#6C3BFF]">
+      <div class="flex justify-between text-xs muted"><span>{{ min_q }}</span><span>{{ max_q }}</span></div>
+      <p class="text-sm mt-1 muted" x-show="picked.length">Tanlangan mavzularda jami <b x-text="available"></b> ta savol bor<span x-show="available < count"> — shuncha savol beriladi</span>. Savollar mavzular orasida teng taqsimlanadi.</p>
+    </div>
+    <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" x-model="learning" class="w-5 h-5 accent-[#6C3BFF]">
+      <span><b>O'rganish rejimi</b> <span class="muted text-sm">— har bir javobdan keyin to'g'ri javob ko'rsatiladi</span></span></label>
+    <div class="flex items-center gap-3 flex-wrap"><label class="font-bold" for="tm">⏱ Taymer (ixtiyoriy)</label>
+      <select id="tm" x-model.number="timer" class="input !w-auto"><option value="0">Yo'q</option><option value="10">10 daqiqa</option><option value="20">20 daqiqa</option><option value="30">30 daqiqa</option><option value="45">45 daqiqa</option><option value="60">60 daqiqa</option></select></div>
+    <p x-show="error" class="text-bad-dark font-bold" x-text="error"></p>
+    <button class="btn-3d btn-brand w-full text-lg" @click="start" :disabled="busy || !picked.length">Mashqni boshlash →</button>
+  </div>
+</div>
+<script>
+function practiceSetup() {
+  const subjects = JSON.parse(document.getElementById('subjects-data').textContent);
+  return {
+    subjects, picked: [], count: 20, learning: true, timer: 0, busy: false, error: '',
+    get available() { return this.subjects.flatMap(s => s.topics).filter(t => this.picked.includes(t.id)).reduce((a, t) => a + t.n, 0); },
+    allOn(s) { return s.topics.every(t => this.picked.includes(t.id)); },
+    toggleAll(s) {
+      const ids = s.topics.map(t => t.id);
+      this.picked = this.allOn(s) ? this.picked.filter(i => !ids.includes(i)) : [...new Set([...this.picked, ...ids])];
+    },
+    csrf() { return document.querySelector('[name=csrfmiddlewaretoken]').value; },
+    async post(url, body) {
+      this.busy = true; this.error = '';
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrf() }, body: JSON.stringify(body) });
+        const d = await r.json();
+        if (d.ok) { location.href = d.url; return; }
+        this.error = d.message || 'Xatolik';
+      } catch (e) { this.error = "Aloqa xatosi, qayta urinib ko'r 🙂"; }
+      this.busy = false;
+    },
+    start() { return this.post('{% url "practice_start" %}', { topics: this.picked, count: this.count, learning_mode: this.learning, timer: this.timer }); },
+    startWeak() { return this.post('{% url "practice_weak" %}', { count: this.count, learning_mode: this.learning, timer: this.timer }); },
+  };
+}
+</script>
+{% endif %}
+{% endblock %}

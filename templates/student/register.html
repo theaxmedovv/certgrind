@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Ro'yxatdan o'tish — Bilimdon{% endblock %}
+{% block body_class %}bg-student-anim kid{% endblock %}
+{% block body %}
+<div class="relative z-10 min-h-screen flex flex-col items-center justify-center p-4 page-in" x-data="registerForm()" x-cloak>
+  {% csrf_token %}
+  <a href="{% url 'home' %}" class="font-kid font-extrabold text-5xl drop-shadow-lg mb-4 flex items-center gap-2"><span class="anim-bob inline-block">🧠</span> Bilimdon</a>
+
+  <div class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 sm:p-7 w-full max-w-md" :class="shaking ? 'anim-shake' : ''" @animationend="shaking=false">
+
+    <!-- qadamlar ko'rsatkichi -->
+    <div x-show="step <= 3" class="flex items-center justify-center gap-2 mb-4" aria-label="Qadamlar">
+      <template x-for="i in 3" :key="i">
+        <span class="w-9 h-9 rounded-full grid place-items-center font-extrabold border-2 transition"
+              :class="step===i ? 'bg-brand text-white border-brand-dark scale-110' : (step>i ? 'bg-ok text-white border-ok-dark' : 'bg-slate-50 border-slate-200 text-slate-400')" x-text="step>i ? '✓' : i"></span>
+      </template>
+    </div>
+
+    <!-- 1-qadam: sinf kodi -->
+    <form x-show="step===1" @submit.prevent="checkClass" class="space-y-4">
+      <h1 class="font-kid font-extrabold text-2xl text-center">Sinf kodi</h1>
+      <p class="text-center text-sm text-slate-500 font-semibold">Sinf kodini o'qituvchingdan so'ra</p>
+      <input x-model="class_code" @input="class_code = class_code.toUpperCase().replace(/[^A-Z0-9]/g,''); className=''; error=''" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus
+             class="w-full border-2 border-slate-200 rounded-2xl px-4 py-3 text-center text-3xl tracking-widest font-kid font-extrabold focus:border-brand outline-none" placeholder="ABC123" aria-label="Sinf kodi">
+      <p x-show="className" class="text-center font-kid font-extrabold text-2xl text-ok-dark anim-pop" x-text="className + ' sinf ✓'"></p>
+      <p x-show="error" class="text-bad-dark font-bold text-sm text-center" x-text="error"></p>
+      <button class="btn-3d btn-brand w-full text-xl py-4" :disabled="busy || !class_code" x-text="className ? 'Davom etish →' : 'Tekshirish'"></button>
+      <p class="text-center text-sm">Hisobing bormi? <a href="{% url 'student_login' %}" class="text-brand font-extrabold underline">Kirish</a></p>
+    </form>
+
+    <!-- 2-qadam: ism va familiya -->
+    <form x-show="step===2" @submit.prevent="checkName" class="space-y-4">
+      <h1 class="font-kid font-extrabold text-2xl text-center">Ism va familiyang</h1>
+      <p class="text-center text-sm text-slate-500 font-semibold"><span x-text="className"></span> sinf</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="font-extrabold text-sm text-slate-600">Ism</label>
+          <input x-model="first_name" @input="dup=false; dupOk=false; error=''" maxlength="60" autocomplete="given-name"
+                 class="w-full border-2 border-slate-200 rounded-2xl px-4 py-3 text-lg font-bold focus:border-brand outline-none"></div>
+        <div><label class="font-extrabold text-sm text-slate-600">Familiya</label>
+          <input x-model="last_name" @input="dup=false; dupOk=false; error=''" maxlength="60" autocomplete="family-name"
+                 class="w-full border-2 border-slate-200 rounded-2xl px-4 py-3 text-lg font-bold focus:border-brand outline-none"></div>
+      </div>
+      <div x-show="dup" class="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-sm font-semibold">
+        ⚠️ Bu sinfda xuddi shunday ism-familiyali o'quvchi bor. Agar bu sen bo'lmasang ham davom etishing mumkin — o'qituvchi buni ko'radi.
+      </div>
+      <p x-show="error" class="text-bad-dark font-bold text-sm text-center" x-text="error"></p>
+      <div class="flex gap-3">
+        <button type="button" @click="step=1" class="btn-3d btn-ghost" aria-label="Orqaga">←</button>
+        <button class="btn-3d btn-brand flex-1 text-xl py-4" :disabled="busy" x-text="dup ? 'Baribir davom etish →' : 'Davom etish →'"></button>
+      </div>
+    </form>
+
+    <!-- 3-qadam: shaxsiy login kodi -->
+    <form x-show="step===3" @submit.prevent="submit" class="space-y-3">
+      <h1 class="font-kid font-extrabold text-2xl text-center">Shaxsiy kodingni o'ylab top</h1>
+      <ul class="text-xs font-semibold text-slate-500 space-y-0.5">
+        <li :class="lenOk ? 'text-ok-dark' : ''"><span x-text="lenOk ? '✓' : '•'"></span> 6–20 ta belgi, faqat lotin harflari va raqamlar</li>
+        <li>• Katta-kichik harf farqlanmaydi</li>
+        <li>• Juda oddiy kodlar (123456, qwerty, parol...) qabul qilinmaydi</li>
+      </ul>
+      <div>
+        <label class="font-extrabold text-sm text-slate-600">Kod</label>
+        <input x-model="code" @input="code = code.replace(/[^A-Za-z0-9]/g,''); error=''; field=''" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" :type="show ? 'text' : 'password'"
+               class="w-full border-2 rounded-2xl px-4 py-3 text-xl font-bold tracking-wider focus:border-brand outline-none" :class="field==='code' ? 'border-bad' : 'border-slate-200'">
+      </div>
+      <div>
+        <label class="font-extrabold text-sm text-slate-600">Kodni qayta kiriting</label>
+        <input x-model="code2" @input="code2 = code2.replace(/[^A-Za-z0-9]/g,''); error=''; field=''" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" :type="show ? 'text' : 'password'"
+               class="w-full border-2 rounded-2xl px-4 py-3 text-xl font-bold tracking-wider focus:border-brand outline-none" :class="field==='code2' ? 'border-bad' : 'border-slate-200'">
+      </div>
+      <label class="flex items-center gap-2 text-sm font-semibold text-slate-600"><input type="checkbox" x-model="show" class="w-4 h-4"> Kodni ko'rsat</label>
+      <p x-show="error" class="text-bad-dark font-bold text-sm text-center" x-text="error"></p>
+      <div class="flex gap-3">
+        <button type="button" @click="step=2" class="btn-3d btn-ghost" aria-label="Orqaga">←</button>
+        <button class="btn-3d btn-ok flex-1 text-xl py-4" :disabled="busy">Ro'yxatdan o'tish</button>
+      </div>
+    </form>
+
+    <!-- Kodingni yozib qo'y! -->
+    <div x-show="step===4" class="space-y-4 text-center">
+      <h1 class="font-kid font-extrabold text-3xl">Kodingni yozib qo'y! ✍️</h1>
+      <p class="text-sm font-semibold text-slate-500">Bu kod keyin hech qayerda ko'rsatilmaydi. Uni yo'qotsang, hisobingga kira olmaysan.</p>
+      <div class="bg-brand/10 border-2 border-dashed border-brand rounded-3xl py-6 px-3">
+        <div class="font-kid font-extrabold text-5xl sm:text-6xl tracking-widest break-all select-all" x-text="code.toUpperCase()"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" @click="saveImage" class="btn-3d btn-sun">🖼️ Rasm sifatida saqlash</button>
+        <button type="button" @click="copy" class="btn-3d btn-ice" x-text="copied ? '✓ Nusxalandi' : '📋 Nusxalash'"></button>
+      </div>
+      <button type="button" @click="afterCode" class="btn-3d btn-ok w-full text-xl py-4">Yozib oldim, davom etish →</button>
+    </div>
+
+    <!-- tasdiq kutish -->
+    <div x-show="step===5" class="space-y-4 text-center">
+      <div class="text-7xl anim-breathe">🕒</div>
+      <h1 class="font-kid font-extrabold text-2xl">So'roving yuborildi</h1>
+      <p class="font-semibold text-slate-600">O'qituvchi tasdiqlashini kut. Tasdiqlangach, shaxsiy kodingni kiritib kira olasan.</p>
+      <a href="{% url 'student_login' %}" class="btn-3d btn-brand w-full">Kirish sahifasiga</a>
+    </div>
+  </div>
+</div>
+
+<script>
+function registerForm() {
+  return {
+    step: 1, busy: false, shaking: false, error: '', field: '',
+    class_code: '', className: '', approval: false,
+    first_name: '', last_name: '', dup: false, dupOk: false,
+    code: '', code2: '', show: false, copied: false, pending: false,
+    get lenOk() { return this.code.length >= 6 && this.code.length <= 20; },
+    csrf() { return document.querySelector('[name=csrfmiddlewaretoken]').value; },
+    fail(msg, field) { this.error = msg; this.field = field || ''; this.shaking = false; this.$nextTick(() => (this.shaking = true)); },
+    async post(url, body) {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrf() }, body: JSON.stringify(body) });
+      return r.json();
+    },
+    async checkClass() {
+      if (this.className) { this.step = 2; this.error = ''; return; }
+      this.busy = true; this.error = '';
+      try {
+        const d = await this.post('{% url "register_class" %}', { code: this.class_code });
+        if (!d.ok) return this.fail(d.message);
+        this.className = d.class_name; this.approval = d.requires_approval;
+      } catch (e) { this.fail("Aloqa xatosi, qayta urinib ko'r 🙂"); } finally { this.busy = false; }
+    },
+    async checkName() {
+      this.error = '';
+      if (!this.first_name.trim() || !this.last_name.trim()) return this.fail("Ism va familiyangni yozib qo'y 🙂");
+      if (this.dup && this.dupOk) { this.step = 3; return; }
+      this.busy = true;
+      try {
+        const d = await this.post('{% url "register_name" %}', { class_code: this.class_code, first_name: this.first_name, last_name: this.last_name });
+        if (!d.ok) return this.fail(d.message);
+        if (d.duplicate) { this.dup = true; this.dupOk = true; return; }  // ogohlantirish: ikkinchi bosishda davom etadi
+        this.step = 3;
+      } catch (e) { this.fail("Aloqa xatosi, qayta urinib ko'r 🙂"); } finally { this.busy = false; }
+    },
+    async submit() {
+      this.error = '';
+      if (this.code.toLowerCase() !== this.code2.toLowerCase()) return this.fail('Ikki kod bir xil emas', 'code2');
+      this.busy = true;
+      try {
+        const d = await this.post('{% url "register_submit" %}', { class_code: this.class_code, first_name: this.first_name, last_name: this.last_name, code: this.code, code2: this.code2 });
+        if (!d.ok) {
+          if (d.field === 'class') { this.step = 1; this.className = ''; }
+          return this.fail(d.message, d.field);
+        }
+        this.pending = d.pending; this.step = 4; Sfx.play('select');
+      } catch (e) { this.fail("Aloqa xatosi, qayta urinib ko'r 🙂"); } finally { this.busy = false; }
+    },
+    afterCode() { if (this.pending) this.step = 5; else location.href = '/'; },
+    async copy() {
+      const t = this.code.toUpperCase();
+      try { await navigator.clipboard.writeText(t); }
+      catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
+      this.copied = true; setTimeout(() => (this.copied = false), 2000);
+    },
+    saveImage() {
+      const c = document.createElement('canvas'); c.width = 800; c.height = 520;
+      const g = c.getContext('2d');
+      const grd = g.createLinearGradient(0, 0, 800, 520); grd.addColorStop(0, '#2a0a6b'); grd.addColorStop(1, '#6c3bff');
+      g.fillStyle = grd; g.fillRect(0, 0, 800, 520);
+      g.textAlign = 'center'; g.fillStyle = '#fff';
+      g.font = '800 48px Baloo 2, Nunito, sans-serif'; g.fillText('🧠 Bilimdon', 400, 90);
+      g.font = '700 28px Nunito, sans-serif'; g.fillStyle = '#d9ccff';
+      g.fillText(this.first_name + ' ' + this.last_name + ' · ' + this.className, 400, 150);
+      g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.roundRect(60, 190, 680, 170, 32); g.fill();
+      g.fillStyle = '#ffc83d'; g.font = '800 ' + (this.code.length > 12 ? 60 : 84) + 'px Baloo 2, Nunito, sans-serif';
+      g.fillText(this.code.toUpperCase(), 400, 300);
+      g.fillStyle = '#d9ccff'; g.font = '700 26px Nunito, sans-serif';
+      g.fillText('Shaxsiy kodim — hech kimga ko\'rsatma!', 400, 440);
+      c.toBlob((blob) => {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bilimdon-kodim.png'; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      });
+    },
+  };
+}
+</script>
+{% endblock %}

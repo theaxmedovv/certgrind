@@ -69,6 +69,7 @@ class PcepAttempt(models.Model):
     MODES = [("module", "Modul testi"), ("mixed", "Aralash test"), ("exam", "Imtihon rejimi"),
              ("mistakes", "Xatolar ustida"), ("practice", "Practice Test"), ("final", "Final Practice Test")]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="pcep_attempts")
+    student = models.ForeignKey("students.Student", null=True, blank=True, on_delete=models.CASCADE, related_name="pcep_attempts")
     mode = models.CharField(max_length=10, choices=MODES)
     module = models.ForeignKey(PcepModule, null=True, blank=True, on_delete=models.SET_NULL)
     total = models.PositiveSmallIntegerField(default=0)

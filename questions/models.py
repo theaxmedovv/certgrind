@@ -1,13 +1,32 @@
+import secrets
+
 from django.conf import settings
 from django.db import models
+
+CLASS_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # chalkash belgilarsiz (0/O, 1/I)
+CLASS_CODE_LENGTH = 6
 
 
 def default_difficulty_mix():
     return {"easy": 30, "medium": 50, "hard": 20}
 
 
+def generate_class_code():
+    while True:
+        code = "".join(secrets.choice(CLASS_CODE_ALPHABET) for _ in range(CLASS_CODE_LENGTH))
+        if not SchoolClass.objects.filter(code=code).exists():
+            return code
+
+
 class SchoolClass(models.Model):
     name = models.CharField("Sinf nomi", max_length=20, unique=True)
+    code = models.CharField(
+        "Sinf kodi", max_length=8, unique=True, default=generate_class_code, editable=False
+    )
+    requires_approval = models.BooleanField(
+        "Ro'yxatdan o'tishni tasdiqlash", default=False,
+        help_text="Yoqilsa, yangi o'quvchi o'qituvchi tasdiqlagandan keyingina kira oladi",
+    )
 
     class Meta:
         verbose_name = "Sinf"

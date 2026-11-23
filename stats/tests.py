@@ -9,6 +9,7 @@ from openpyxl import load_workbook
 
 from questions import sets as qsets
 from questions.models import Question, QuestionOption, SchoolClass, Subject, Topic
+from students.factories import make_student
 from quiz import powerups, services
 from quiz.models import Answer, Participant, ParticipantQuestion, PowerUpCode, PowerUpLog
 from rooms.models import Room
@@ -39,7 +40,7 @@ def world():
 
 
 def join(room, cls, name):
-    return services.join_room(room.code, "1", name, "Valiyev", cls.id, "a01")
+    return services.join_room(room.code, "1", make_student(cls, name, "Valiyev"))
 
 
 def play(p, position, correct=True):
@@ -158,6 +159,7 @@ def test_learning_indicator_second_attempt(world):
     # 1-aylana: hammasi xato; 2-aylana: hammasi to'g'ri -> hammasi o'rganildi
     for pos in range(6):
         play(a, pos, correct=False)
+        Participant.objects.filter(pk=a.pk).update(frozen_until=None)  # 5 ta ketma-ket xato muzlatadi; bu test uchun muhim emas
     for pos in range(6, 12):
         play(a, pos, correct=True)
     s = stats.stats(room)["learning"]

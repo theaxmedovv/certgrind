@@ -85,7 +85,7 @@ def _card(p, rank):
     return {
         "id": p.id,
         "name": f"{p.first_name} {p.last_name}",
-        "avatar": p.avatar,
+        "color": p.color,
         "score": p.score,
         "rank": rank,
         "school_class": p.school_class.name,

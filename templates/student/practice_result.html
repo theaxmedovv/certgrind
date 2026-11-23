@@ -1,0 +1,62 @@
+{% extends "student/base.html" %}
+{% block title %}Mashq natijasi — Bilimdon{% endblock %}
+{% block content %}
+<div x-data="retryMistakes()" class="max-w-3xl mx-auto space-y-5">
+  {% csrf_token %}
+  <a href="{% url 'practice' %}" class="text-sm muted hover:underline">← Mashq testi</a>
+  <div class="card p-6 text-center">
+    <div class="text-sm muted font-bold uppercase">Natijang</div>
+    <div class="font-kid font-extrabold text-7xl {% if percent >= 80 %}text-ok-dark{% elif percent >= 60 %}text-sun-dark{% else %}text-bad-dark{% endif %}">{{ percent }}%</div>
+    <div class="flex justify-center gap-6 mt-2 font-bold"><span class="text-ok-dark">✅ {{ correct }} to'g'ri</span><span class="text-bad-dark">❌ {{ wrong }} xato</span></div>
+  </div>
+
+  <div class="card p-4">
+    <h2 class="font-kid font-extrabold text-xl mb-2">Mavzular bo'yicha</h2>
+    {% for t in topics %}
+    <div class="py-1.5"><div class="flex justify-between text-sm font-bold"><span>{{ t.topic }}</span><span>{{ t.correct }}/{{ t.total }} · {{ t.percent }}%</span></div>
+      <div class="h-3 rounded-full bg-line overflow-hidden mt-1"><div class="h-full rounded-full {% if t.percent >= 80 %}bg-ok{% elif t.percent >= 60 %}bg-sun{% else %}bg-bad{% endif %}" style="width:{{ t.percent }}%"></div></div></div>
+    {% endfor %}
+  </div>
+
+  {% if mistakes %}
+  <div class="card p-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <h2 class="font-kid font-extrabold text-xl">Xatolar ro'yxati</h2>
+      <button class="btn-3d btn-sun sm" @click="retry" :disabled="busy">🔁 Xatolarim bo'yicha qayta yechish</button>
+    </div>
+    <p x-show="err" class="text-bad-dark font-bold text-sm mb-2" x-text="err"></p>
+    <div class="space-y-3">
+      {% for it in mistakes %}
+      <div class="rounded-2xl border border-bad/50 bg-bad/5 p-3">
+        <div class="font-bold">{{ it.number }}. {{ it.text }}</div>
+        <div class="text-xs muted">{{ it.topic }}{% if not it.answered %} · javob berilmagan{% endif %}</div>
+        {% if it.code %}<pre class="code-block text-xs mt-2 overflow-x-auto">{{ it.code }}</pre>{% endif %}
+        <ul class="mt-2 space-y-1">
+          {% for o in it.options %}<li class="text-sm rounded-lg px-2 py-1 {% if o.correct %}bg-ok/20 font-bold{% elif o.selected %}bg-bad/20{% endif %}">{% if o.correct %}✔{% elif o.selected %}✘{% else %}•{% endif %} {{ o.text }}{% if o.selected %} <span class="text-xs muted">(sening javobing)</span>{% endif %}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}<div class="card p-5 text-center font-bold">Hammasi to'g'ri! 🎉</div>{% endif %}
+
+  <div class="flex flex-wrap gap-3"><a href="{% url 'practice' %}" class="btn-3d btn-brand">Yana mashq qilish</a><a href="{% url 'student_stats' %}" class="btn-3d btn-ghost">📊 Statistikam</a></div>
+</div>
+<script>
+function retryMistakes() {
+  return {
+    err: '', busy: false,
+    async retry() {
+      this.busy = true; this.err = '';
+      try {
+        const r = await fetch('{% url "practice_retry" attempt.pk %}', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value }, body: '{}' });
+        const d = await r.json();
+        if (d.ok) { location.href = d.url; return; }
+        this.err = d.message;
+      } catch (e) { this.err = "Aloqa xatosi"; }
+      this.busy = false;
+    },
+  };
+}
+</script>
+{% endblock %}

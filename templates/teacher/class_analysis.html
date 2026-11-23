@@ -1,0 +1,21 @@
+{% extends "teacher/base.html" %}
+{% block title %}Sinf tahlili — Bilimdon{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-extrabold">Sinfning kuchli va zaif mavzulari</h1>
+  <a href="{% url 'student_list' %}" class="btn-3d btn-ghost sm ml-auto">← O'quvchilar</a>
+</div>
+
+{% if not school_class %}
+<div class="card p-6 text-center muted">Avval <a href="{% url 'classes' %}" class="underline">sinf</a> qo'shing.</div>
+{% else %}
+<form method="get" class="flex flex-wrap gap-2 mb-4">
+  <select name="sinf" class="input !w-auto" onchange="this.form.submit()" aria-label="Sinf">
+    {% for c in classes %}<option value="{{ c.pk }}" {% if c.pk == school_class.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="manba" value="{{ source }}">
+  <span class="muted self-center text-sm">{{ n_students }} ta faol o'quvchi</span>
+</form>
+{% include "students/_breakdown.html" %}
+{% endif %}
+{% endblock %}

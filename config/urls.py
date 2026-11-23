@@ -9,7 +9,9 @@ urlpatterns = [
     path("panel/", include("rooms.urls")),
     path("panel/", include("questions.urls")),
     path("panel/", include("stats.urls")),
+    path("panel/", include("students.teacher_urls")),
     path("pcep/", include("pcep.urls")),
+    path("", include("students.urls")),
     path("", include("quiz.urls")),
 ]
 

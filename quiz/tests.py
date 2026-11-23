@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 
 from questions.models import SchoolClass
+from students.factories import make_student
 from quiz import powerups, services, timer
 from quiz.models import Answer, Participant, ParticipantQuestion, PowerUpCode, PowerUpLog, Violation
 from quiz.services import GameError
@@ -43,7 +44,7 @@ def setup():
 
 
 def join(room, cls, name="Ali", wait=True):
-    return services.join_room(room.code, "1234", name, "Valiyev", cls.id, "a01")
+    return services.join_room(room.code, "1234", make_student(cls, name, "Valiyev"))
 
 
 def start_and_begin(room, *participants):
@@ -158,6 +159,50 @@ def test_wrong_answer_resets_streak(setup):
     p.refresh_from_db()
     assert p.streak == 0
     assert not PowerUpCode.objects.exists()
+
+
+# ---- ketma-ket xato -> muzlash
+def test_five_wrong_in_a_row_freezes_for_30_seconds(setup):
+    _, cls, room = setup
+    p = join(room, cls)
+    start_and_begin(room, p)
+    for pos in range(4):
+        r = answer(p, pos, correct=False)
+        assert r["frozen_left"] == 0 and not r["freeze_text"]
+    r = answer(p, 4, correct=False)
+    assert 29 <= r["frozen_left"] <= 30 and r["freeze_text"]
+    p.refresh_from_db()
+    assert p.wrong_streak == 0
+    assert 29 <= (p.frozen_until - timezone.now()).total_seconds() <= 30
+    assert services.student_state(p.id)["phase"] == "frozen"
+    with pytest.raises(GameError) as e:
+        services.serve_question(p.id)
+    assert e.value.code == "frozen"
+
+
+def test_correct_answer_breaks_wrong_streak(setup):
+    _, cls, room = setup
+    p = join(room, cls)
+    start_and_begin(room, p)
+    for pos in range(4):
+        answer(p, pos, correct=False)
+    answer(p, 4, correct=True)
+    r = answer(p, 5, correct=False)  # sanoq qaytadan boshlangan: 1 ta xato
+    assert r["frozen_left"] == 0
+    p.refresh_from_db()
+    assert p.wrong_streak == 1 and p.frozen_until is None
+
+
+def test_unfrozen_after_30_seconds_and_needs_five_more_wrongs(setup):
+    _, cls, room = setup
+    p = join(room, cls)
+    start_and_begin(room, p)
+    for pos in range(5):
+        answer(p, pos, correct=False)
+    Participant.objects.filter(pk=p.pk).update(frozen_until=timezone.now() - timedelta(seconds=1))
+    assert services.student_state(p.id)["phase"] == "question"
+    r = answer(p, 5, correct=False)  # 6-xato: yangi sanoqning 1-si
+    assert r["frozen_left"] == 0
 
 
 # ---- super-kuchlar
@@ -388,7 +433,7 @@ def test_late_join_requires_approval(setup):
 def test_wrong_password_rejected(setup):
     _, cls, room = setup
     with pytest.raises(GameError):
-        services.join_room(room.code, "xato", "A", "B", cls.id, "a01")
+        services.join_room(room.code, "xato", make_student(cls, "A", "B"))
 
 
 def test_grades(setup):
@@ -588,7 +633,7 @@ def test_lobby_shows_players_and_teacher_can_kick(setup):
     a, b = join(room, cls, "Ali"), join(room, cls, "Vali")
     st = services.student_state(a.id)
     assert st["phase"] == "lobby" and {x["name"] for x in st["players"]} == {"Ali", "Vali"}
-    assert all(x["avatar"] for x in st["players"])
+    assert all(x["color"].startswith("#") for x in st["players"])
     services.kick_participant(room.id, b.id)
     assert services.student_state(b.id)["phase"] == "kicked"
     assert {x["name"] for x in services.student_state(a.id)["players"]} == {"Ali"}  # chiqarilgan ro'yxatdan ketadi

@@ -11,8 +11,10 @@ from django.urls import reverse
 from openpyxl import Workbook
 
 from questions.models import Question, QuestionSet, SchoolClass, Topic
+from students.factories import make_student
 from questions import sets
 from quiz import services
+from quiz.models import Participant
 from rooms.models import Room
 from rooms.services import create_room_with_questions
 
@@ -106,22 +108,43 @@ def test_other_teacher_cannot_open_room(client):
     assert client.get(reverse("room_control", args=[room.pk])).status_code == 404
 
 
+def login_student_client(client, student):
+    sess = client.session
+    sess["student_id"] = student.id
+    sess.save()
+
+
 def test_join_api_sets_cookie_and_token(client):
     t = User.objects.create_user("t", password="x")
     room = create_room_with_questions(t, dict(name="R", password="pw"), make_questions(t, 2))
     cls = SchoolClass.objects.create(name="5-A")
-    body = dict(code=room.code, password="pw", first_name="Ali", last_name="Vali", school_class=cls.id, avatar="a01")
+    stu = make_student(cls, "Ali", "Vali")
+    body = dict(code=room.code, password="pw")
+    # hisobga kirmagan o'quvchi xonaga qo'shila olmaydi
+    anon = client.post(reverse("join_api"), json.dumps(body), content_type="application/json")
+    assert anon.status_code == 401
+    login_student_client(client, stu)
     r = client.post(reverse("join_api"), json.dumps(body), content_type="application/json")
     assert r.json()["ok"] and r.cookies["pt"].value == r.json()["token"]
-    # bir xil ism-familiya ikkinchi marta kira oladi, token boshqa
+    # ism va sinf profildan olinadi; qayta kirsa o'sha ishtirokchi (token) qaytadi
+    p = Participant.objects.get(room=room)
+    assert (p.first_name, p.last_name, p.school_class_id, p.student_id) == ("Ali", "Vali", cls.id, stu.id)
     r2 = client.post(reverse("join_api"), json.dumps(body), content_type="application/json")
-    assert r2.json()["token"] != r.json()["token"]
+    assert r2.json()["token"] == r.json()["token"] and Participant.objects.filter(room=room).count() == 1
     bad = client.post(reverse("join_api"), json.dumps({**body, "password": "x"}), content_type="application/json")
     assert bad.status_code == 400
 
 
 def test_student_pages_render(client):
-    assert client.get("/").status_code == 200
+    assert client.get("/").status_code == 200  # kirmagan: kirish / ro'yxatdan o'tish
+    assert client.get("/hisob/kirish/").status_code == 200
+    assert client.get("/royxat/").status_code == 200
+    # QR sahifasi: kirmagan o'quvchi avval hisobga kirishga yo'naltiriladi
+    r = client.get("/kirish/123456/")
+    assert r.status_code == 302 and r["Location"].startswith("/hisob/kirish/")
+    cls = SchoolClass.objects.create(name="5-A")
+    login_student_client(client, make_student(cls))
+    assert client.get("/").status_code == 200  # 4 kartali bosh sahifa
     assert client.get("/kirish/123456/").status_code == 200
     assert client.get("/play/").status_code == 200
 
@@ -145,7 +168,7 @@ def test_websocket_token_cookie_required():
     t = User.objects.create_user("t", password="x")
     room = create_room_with_questions(t, dict(name="R", password="pw"), make_questions(t, 2))
     cls = SchoolClass.objects.create(name="5-A")
-    p = services.join_room(room.code, "pw", "A", "B", cls.id, "a01")
+    p = services.join_room(room.code, "pw", make_student(cls, "A", "B"))
 
     async def run():
         ok = student_comm(p.session_token)
@@ -172,7 +195,7 @@ def test_websocket_full_flow():
     qs = make_questions(t, 2)
     room = create_room_with_questions(t, dict(name="R", password="pw", interval_seconds=1), qs)
     cls = SchoolClass.objects.create(name="5-A")
-    p = services.join_room(room.code, "pw", "A", "B", cls.id, "a01")
+    p = services.join_room(room.code, "pw", make_student(cls, "A", "B"))
 
     async def run():
         c = student_comm(p.session_token)
@@ -285,7 +308,7 @@ def test_ws_ping_returns_time_sync_and_clock_loop_finishes_room():
     t = User.objects.create_user("t", password="x")
     room = create_room_with_questions(t, dict(name="R", password="pw"), make_questions(t, 2))
     cls = SchoolClass.objects.create(name="5-A")
-    p = services.join_room(room.code, "pw", "A", "B", cls.id, "a01")
+    p = services.join_room(room.code, "pw", make_student(cls, "A", "B"))
 
     async def run():
         from channels.db import database_sync_to_async as db
@@ -314,8 +337,8 @@ def test_websocket_powerup_server_picks_target_and_victim_is_notified():
     t = User.objects.create_user("t", password="x")
     room = create_room_with_questions(t, dict(name="R", password="pw", interval_seconds=1), make_questions(t, 2))
     cls = SchoolClass.objects.create(name="5-A")
-    a = services.join_room(room.code, "pw", "Ali", "A", cls.id, "a01")
-    b = services.join_room(room.code, "pw", "Vali", "B", cls.id, "a02")
+    a = services.join_room(room.code, "pw", make_student(cls, "Ali", "A"))
+    b = services.join_room(room.code, "pw", make_student(cls, "Vali", "B"))
 
     async def run():
         ca, cb = student_comm(a.session_token), student_comm(b.session_token)
@@ -334,7 +357,7 @@ def test_websocket_powerup_server_picks_target_and_victim_is_notified():
                 res = m
                 break
         assert res and res["target"]["id"] == b.id and 50 <= res["amount"] <= 200
-        assert res["reel"] and all(set(r) == {"id", "name", "avatar"} for r in res["reel"])
+        assert res["reel"] and all(set(r) == {"id", "name", "color"} for r in res["reel"])
         note = None
         for _ in range(6):
             m = await cb.receive_json_from()

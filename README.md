@@ -56,11 +56,18 @@ Telefonlar ulanishi uchun kompyuter va telefon bitta Wi-Fi'da bo'lsin; QR-kod `h
 ### Redis'siz sinab ko'rish (faqat dasturlash)
 `.env` ga `DEV_NO_REDIS=True` yozing: kanal qatlami xotirada ishlaydi, Celery vazifalari o'tkazib yuboriladi (taymer tugashi serverda "dangasa" tekshiriladi). Faqat **bitta** jarayon bilan ishlaydi.
 
+## O'quvchi hisobi
+- **Sinf kodi** (6 belgi) har sinf uchun avtomatik yaratiladi: *Sinflar* sahifasida ko'rinadi, o'qituvchi uni yangilashi va «tasdiqlash»ni yoqishi mumkin.
+- **Ro'yxatdan o'tish** `/royxat/`: sinf kodi → ism va familiya → shaxsiy login kodi (6–20 lotin harf/raqam, unikal, oddiy kodlar rad etiladi, ikki marta kiritiladi). Kod ochiq saqlanmaydi (HMAC xesh).
+- **Bosh sahifa:** 🎮 Guruh o'yini (faqat o'qituvchi xonasiga qo'shilish), 📝 Mashq testi, 🐍 PCEP, 📊 Statistikam. **Profil** `/profil/`: kartalar, o'sish grafigi, urinishlar tarixi, kuchli/zaif mavzular, nishonlar.
+- **Mashq testi** `/mashq/`: mavzular, 10–100 savol, o'rganish rejimi, ixtiyoriy taymer, «Zaif mavzularim bo'yicha mashq». O'qituvchi sinf uchun yoqadi/o'chiradi va mavzularni ochib-yopadi (*Sinflar → Mashq sozlamalari*).
+- **O'qituvchi:** *O'quvchilar* (jadval, tasdiq kutayotganlar, o'quvchi tafsiloti, «takror ism») va *Sinf tahlili*.
+
 ## Ishlash tartibi
 1. **Sinflar** bo'limida sinflarni qo'shing; **Savollar** bo'limida savollar yarating yoki Excel'dan import qiling (shablonni yuklab oling).
 2. **Yangi xona**: savollarni tanlang, vaqt, parol va sozlamalarni kiriting. Xona 6 xonali raqam oladi, savollarning **nusxasi** saqlanadi.
 3. **📺 Proyektor** tugmasi — QR-kod va xona raqamini katta ekranda ko'rsatadi.
-4. O'quvchilar kiradi (ism, familiya, sinf, raqam, parol, avatar) → kutish xonasi.
+4. O'quvchilar **hisobiga kirib** (sinf kodi bilan o'zlari ro'yxatdan o'tgan, shaxsiy login kodi bilan kiradi) xona raqami va paroli bilan qo'shiladi → kutish xonasi. Ism va sinf profildan olinadi.
 5. **START** → o'quvchilarda "Testni boshlash" tugmasi chiqadi, bosganda to'liq ekranga o'tadi.
 6. Pauza, +vaqt, qoidabuzarliklar, kech kirish so'rovlari, jonli reyting — hammasi xona boshqaruv sahifasida.
 7. Yakunda podium, **Natijalarni ko'rishga ruxsat berish**, Excel eksport va statistika.
@@ -87,7 +94,7 @@ Test sozlamalari (`config/test_settings.py`) Redis talab qilmaydi; PostgreSQL ke
 - **Tokenlar:** barcha ranglar `static/css/app.css` dagi `:root` CSS o'zgaruvchilarida (RGB kanallari), `templates/base.html` dagi Tailwind config'ga ulangan (`bg-brand`, `text-sun`, `bg-ok/20` ...). Tungi rejim `.dark` klassi bilan o'qituvchi panelida.
 - **Shriftlar:** o'quvchi ekranlari — Baloo 2 / Nunito, o'qituvchi paneli — Inter (Google Fonts). Raqamlar `tabular-nums`.
 - **Javob tugmalari:** ▲ qizil, ◆ ko'k, ● sariq, ■ yashil, ★ binafsha, ⬢ to'q sariq (rang + shakl).
-- **Avatarlar:** 24 ta original SVG avatar `static/js/core.js` ichida generatsiya qilinadi (tashqi kutubxonasiz).
+- **Avatar yo'q:** hamma joyda standart odam ikonkasi, foni o'quvchi ID si asosida palitradan avtomatik beriladi (`students/palette.py`).
 - **Kutubxonalar:** GSAP (count-up, uchish), canvas-confetti, Lucide ikonkalari, Chart.js, lottie-web (ixtiyoriy).
 - **Ovozlar:** Web Audio API orqali sintez qilingan (`static/js/sound.js`), umumiy balandlik va o'chirish bilan. Howler.js ishlatilmaydi — ovoz fayllari yo'q.
 - **Lottie:** `static/lottie/freeze.json`, `steal.json`, `win.json` fayllarini qo'ysangiz o'ynaydi (hozir CSS/GSAP animatsiyalari ishlaydi).

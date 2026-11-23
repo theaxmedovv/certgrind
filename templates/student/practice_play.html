@@ -1,0 +1,54 @@
+{% extends "student/base.html" %}
+{% block title %}Mashq — Bilimdon{% endblock %}
+{% block content %}
+{{ data|json_script:"practice-data" }}
+<div x-data="practicePlay()" x-init="init()" x-cloak class="max-w-3xl mx-auto space-y-4">
+  {% csrf_token %}
+  <div class="flex items-center gap-3">
+    <div class="flex-1">
+      <div class="flex justify-between text-sm font-extrabold mb-1"><span x-text="'Savol ' + (idx + 1) + ' / ' + items.length"></span><span class="muted" x-text="cur ? cur.topic : ''"></span></div>
+      <div class="h-3 rounded-full bg-line overflow-hidden"><div class="h-full rounded-full bg-brand transition-all duration-300" :style="`width:${(answeredCount/items.length)*100}%`"></div></div>
+    </div>
+    <div x-show="remaining !== null" class="rounded-xl px-3 py-1 font-kid font-extrabold text-xl num bg-card border border-line" :class="remaining < 60 ? 'text-bad-dark' : ''" x-text="fmt(remaining)" role="timer"></div>
+    <button class="btn-3d btn-ghost sm" @click="confirmFinish()">Yakunlash</button>
+  </div>
+
+  <template x-if="cur">
+    <div>
+      <div class="card p-5 sm:p-6 text-center">
+        <div x-show="cur.image" class="mb-4 inline-block p-2 bg-surface rounded-2xl border border-line"><img :src="cur.image" class="max-h-56 rounded-xl" alt=""></div>
+        <p class="font-kid font-extrabold text-2xl leading-snug" x-text="cur.text"></p>
+        <div x-show="codeLines.length" class="code-block mt-4 text-left" aria-label="Kod">
+          <template x-for="(ln, i) in codeLines" :key="i"><div class="code-line"><span class="code-no" x-text="i + 1"></span><span class="code-txt hljs" x-html="ln"></span></div></template>
+        </div>
+        <p x-show="cur.input_values" class="mt-3 text-sm font-bold muted">⌨️ Kiritiladigan qiymatlar: <span class="font-mono" x-text="cur.input_values"></span></p>
+      </div>
+
+      <div class="grid gap-3 mt-4" :class="cur.options.length > 2 ? 'sm:grid-cols-2' : ''">
+        <template x-for="(o, i) in cur.options" :key="o.id">
+          <button @click="choose(o)" :disabled="busy || cur.answered" class="ans"
+                  :class="['c' + (i % 6), optClass(o)]">
+            <span class="shape" aria-hidden="true" x-text="SHAPES[i % 6]"></span>
+            <span class="flex-1" x-text="o.text"></span>
+            <span x-show="learning && cur.answered && cur.correct_ids && cur.correct_ids.includes(o.id)" class="text-2xl" aria-label="To'g'ri javob">✅</span>
+            <span x-show="learning && cur.answered && !cur.is_correct && cur.selected.includes(o.id)" class="text-2xl" aria-label="Noto'g'ri">❌</span>
+          </button>
+        </template>
+      </div>
+
+      <div x-show="learning && cur.answered" class="mt-4 rounded-2xl p-4 font-bold text-center" :class="cur.is_correct ? 'bg-ok/15 text-ok-dark' : 'bg-bad/15 text-bad-dark'"
+           x-text="cur.is_correct ? 'To\'g\'ri! 🎉' : 'Xato. To\'g\'ri javob belgilangan 👆'"></div>
+      <p x-show="error" class="text-bad-dark font-bold mt-3 text-center" x-text="error"></p>
+      <div class="flex justify-end mt-4" x-show="learning && cur.answered">
+        <button class="btn-3d btn-brand" @click="next()" x-text="idx + 1 >= items.length ? 'Natijani ko\'rish →' : 'Keyingi savol →'"></button>
+      </div>
+    </div>
+  </template>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+<script src="/static/js/student.js"></script>
+<script src="/static/js/practice.js"></script>
+{% endblock %}

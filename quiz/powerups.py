@@ -13,7 +13,7 @@ from . import events, ranking
 from .models import Participant, PowerUpCode, PowerUpLog
 from .services import GameError, P, R, _has_pending_violation, _is_frozen, schedule_unfreeze
 
-REEL_SIZE = 12  # baraban animatsiyasi uchun ko'rsatiladigan avatarlar soni (nishon shu ichida)
+REEL_SIZE = 12  # baraban animatsiyasi uchun ko'rsatiladigan ikonkalar soni (nishon shu ichida)
 
 
 class _Retry(Exception):
@@ -151,8 +151,8 @@ def _apply(attacker_id, victim_id, code, kind, reel):
         "seconds": seconds,
         "range": [lo, hi],
         "victim": f"{vic.first_name} {vic.last_name}",
-        "target": {"id": vic.id, "name": f"{vic.first_name} {vic.last_name}", "avatar": vic.avatar},
-        "reel": [{"id": r.id, "name": r.first_name, "avatar": r.avatar} for r in reel],
+        "target": {"id": vic.id, "name": f"{vic.first_name} {vic.last_name}", "color": vic.color},
+        "reel": [{"id": r.id, "name": r.first_name, "color": r.color} for r in reel],
         "score": att.score,
         "codes": list(
             PowerUpCode.objects.filter(participant=att, is_used=False).values_list("code", flat=True)

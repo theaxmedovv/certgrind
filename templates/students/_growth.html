@@ -1,0 +1,19 @@
+{# O'sish grafigi (Chart.js). Kontekst: growth {labels, values} #}
+<div class="card p-4">
+  <h3 class="font-kid font-extrabold text-lg mb-2">📈 O'sish grafigi</h3>
+  {% if growth.values %}
+  <div class="h-56"><canvas id="growthChart"></canvas></div>
+  {{ growth|json_script:"growth-data" }}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const g = JSON.parse(document.getElementById('growth-data').textContent);
+      new Chart(document.getElementById('growthChart'), {
+        type: 'line',
+        data: { labels: g.labels, datasets: [{ label: 'Natija, %', data: g.values, borderColor: '#6C3BFF', backgroundColor: 'rgba(108,59,255,.15)', fill: true, tension: .3, pointRadius: 4 }] },
+        options: { maintainAspectRatio: false, scales: { y: { min: 0, max: 100, ticks: { callback: (v) => v + '%' } } }, plugins: { legend: { display: false } } },
+      });
+    });
+  </script>
+  {% else %}<p class="text-sm muted">Grafik birinchi tugatilgan testdan keyin paydo bo'ladi.</p>{% endif %}
+</div>

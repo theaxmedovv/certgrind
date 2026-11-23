@@ -1,6 +1,9 @@
 import secrets
 
 from django.db import models
+from django.db.models import Q
+
+from students import palette
 
 
 def generate_session_token():
@@ -21,7 +24,9 @@ class Participant(models.Model):
     school_class = models.ForeignKey(
         "questions.SchoolClass", on_delete=models.PROTECT, related_name="participants"
     )
-    avatar = models.CharField(max_length=40, default="avatar1")
+    student = models.ForeignKey(
+        "students.Student", on_delete=models.SET_NULL, null=True, blank=True, related_name="participations"
+    )
     session_token = models.CharField(
         max_length=64, unique=True, default=generate_session_token, db_index=True
     )
@@ -29,6 +34,7 @@ class Participant(models.Model):
     is_late = models.BooleanField("Kech kirgan", default=False)
     score = models.IntegerField(default=0)
     streak = models.PositiveSmallIntegerField(default=0)
+    wrong_streak = models.PositiveSmallIntegerField("Ketma-ket xatolar", default=0)
     current_index = models.PositiveIntegerField(default=0)
     current_round = models.PositiveIntegerField(default=1)
     extra_seconds = models.PositiveIntegerField(default=0)
@@ -44,9 +50,19 @@ class Participant(models.Model):
         verbose_name_plural = "O'quvchilar"
         ordering = ["joined_at"]
         indexes = [models.Index(fields=["room", "score"], name="participant_room_score_idx")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["room", "student"], condition=Q(student__isnull=False), name="uniq_room_student"
+            )
+        ]
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.school_class})"
+
+    @property
+    def color(self):
+        """Ikonka foni: o'quvchi ID si bo'yicha (hisobsiz eski yozuvlar uchun ishtirokchi ID si)."""
+        return palette.color_for(self.student_id or self.id)
 
 
 class ParticipantQuestion(models.Model):

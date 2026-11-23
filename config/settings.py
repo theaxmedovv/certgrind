@@ -1,3 +1,5 @@
+import glob
+import os
 from pathlib import Path
 
 import environ
@@ -6,6 +8,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env(DEBUG=(bool, False))
 environ.Env.read_env(BASE_DIR / ".env")
+
+# Windows: psycopg-binary bloklangan bo'lsa, o'rnatilgan PostgreSQL'ning libpq.dll'i ishlatiladi.
+if os.name == "nt":
+    for _pg in sorted(glob.glob(r"C:\Program Files\PostgreSQL\*\bin"), reverse=True):
+        if os.path.exists(os.path.join(_pg, "libpq.dll")):
+            os.environ["PATH"] = _pg + os.pathsep + os.environ.get("PATH", "")
+            break
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
@@ -26,6 +35,7 @@ INSTALLED_APPS = [
     "quiz",
     "stats",
     "pcep",
+    "students",
 ]
 
 MIDDLEWARE = [
@@ -59,16 +69,25 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("DB_NAME"),
-        "USER": env("DB_USER"),
-        "PASSWORD": env("DB_PASSWORD"),
-        "HOST": env("DB_HOST", default="localhost"),
-        "PORT": env("DB_PORT", default="5432"),
+if env.bool("DEV_SQLITE", default=False):
+    # Faqat lokal ishlab chiqish uchun: psycopg o'rnatib/ishlata olmaydigan mashinalarda.
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER"),
+            "PASSWORD": env("DB_PASSWORD"),
+            "HOST": env("DB_HOST", default="localhost"),
+            "PORT": env("DB_PORT", default="5432"),
+        }
+    }
 
 REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 

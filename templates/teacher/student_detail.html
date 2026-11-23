@@ -1,0 +1,52 @@
+{% extends "teacher/base.html" %}
+{% block title %}{{ student.full_name }} — Bilimdon{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <a href="{% url 'student_list' %}" class="text-sm muted hover:underline">← O'quvchilar</a>
+
+  <div class="card p-5 flex flex-wrap items-center gap-4">
+    {% include "students/_icon.html" with color=student.color cls="w-16 h-16" %}
+    <div class="flex-1 min-w-0">
+      <h1 class="text-2xl font-extrabold">{{ student.first_name }} {{ student.last_name }}
+        {% if is_duplicate %}<span class="chip !bg-sun/30 !text-sun-dark align-middle">takror ism</span>{% endif %}
+        {% if not student.is_active %}<span class="chip !bg-sun/30 !text-sun-dark align-middle">tasdiq kutmoqda</span>{% endif %}</h1>
+      <p class="muted">{{ student.school_class.name }} sinf · ro'yxatdan o'tgan {{ student.created_at|date:"d.m.Y" }}{% if student.last_active_at %} · oxirgi faollik {{ student.last_active_at|date:"d.m.Y H:i" }}{% endif %}</p>
+    </div>
+    <div class="text-center px-4"><div class="text-xs muted font-bold uppercase">Qoidabuzarliklar</div><div class="font-extrabold text-3xl {% if violations %}text-bad-dark{% endif %}">{{ violations }}</div></div>
+  </div>
+
+  <details class="card p-4">
+    <summary class="font-bold cursor-pointer">✏️ Ism va sinfni o'zgartirish</summary>
+    <form method="post" action="{% url 'student_update' student.pk %}" class="grid sm:grid-cols-4 gap-2 mt-3">{% csrf_token %}
+      <input name="first_name" value="{{ student.first_name }}" maxlength="60" class="input" aria-label="Ism" required>
+      <input name="last_name" value="{{ student.last_name }}" maxlength="60" class="input" aria-label="Familiya" required>
+      <select name="school_class" class="input" aria-label="Sinf">{% for c in classes %}<option value="{{ c.pk }}" {% if c.pk == student.school_class_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+      <button class="btn-3d btn-brand sm">Saqlash</button>
+    </form>
+    <form method="post" action="{% url 'student_delete' student.pk %}" class="mt-3" onsubmit="return confirm('Hisob va uning barcha mashq/PCEP natijalari o\'chiriladi. Davom etasizmi?')">{% csrf_token %}
+      <button class="text-sm text-bad-dark underline">Hisobni o'chirish</button></form>
+  </details>
+
+  <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+    <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">Testlar</div><div class="font-extrabold text-3xl text-brand">{{ summary.count }}</div></div>
+    <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">O'rtacha</div><div class="font-extrabold text-3xl text-brand">{{ summary.average }}%</div></div>
+    <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">Eng yaxshi</div><div class="font-extrabold text-3xl text-ok-dark">{{ summary.best }}%</div></div>
+    <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">🎮 O'yinlar</div><div class="font-extrabold text-3xl">{{ counts.room }}</div></div>
+    <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">📝 Mashq</div><div class="font-extrabold text-3xl">{{ counts.practice }}</div></div>
+    <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">🐍 PCEP</div><div class="font-extrabold text-3xl">{{ counts.pcep }}</div></div>
+  </div>
+
+  {% include "students/_growth.html" %}
+
+  <section>
+    <h2 class="text-xl font-extrabold mb-3">💪 Kuchli va zaif mavzular</h2>
+    {% include "students/_breakdown.html" %}
+  </section>
+
+  <section>
+    <h2 class="text-xl font-extrabold mb-3">🗂️ Urinishlar tarixi</h2>
+    <p class="text-xs muted mb-2">Qatorni bosganda o'quvchining natijalari va xatolari ochiladi (guruh o'yinida o'quvchiga ruxsat berilmagan bo'lsa ham siz doim ko'rasiz).</p>
+    {% include "students/_history.html" %}
+  </section>
+</div>
+{% endblock %}

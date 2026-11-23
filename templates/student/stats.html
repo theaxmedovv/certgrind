@@ -1,0 +1,7 @@
+{% extends "student/base.html" %}
+{% block title %}Statistikam — Bilimdon{% endblock %}
+{% block content %}
+<h1 class="font-kid font-extrabold text-3xl mb-1">📊 Statistikam</h1>
+<p class="muted mb-4 font-semibold">Kuchli va zaif tomoning: guruh o'yinlari, mashq testlari va PCEP bo'yicha. Faqat o'zingning natijalaring ko'rinadi.</p>
+{% include "students/_breakdown.html" with show_practice=True %}
+{% endblock %}

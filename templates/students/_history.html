@@ -1,0 +1,71 @@
+{# Urinishlar tarixi (hamma turdagi). Kontekst: rows, kind, detail_base #}
+<div class="flex flex-wrap gap-2 mb-3">
+  <a href="?manba={{ source }}" class="chip {% if kind == 'all' %}on{% endif %}">Hammasi</a>
+  <a href="?tur=room&manba={{ source }}" class="chip {% if kind == 'room' %}on{% endif %}">🎮 Guruh o'yinlari</a>
+  <a href="?tur=practice&manba={{ source }}" class="chip {% if kind == 'practice' %}on{% endif %}">📝 Mashq</a>
+  <a href="?tur=pcep&manba={{ source }}" class="chip {% if kind == 'pcep' %}on{% endif %}">🐍 PCEP</a>
+</div>
+<div class="card overflow-x-auto" x-data="attemptHistory('{{ detail_base }}')">
+  <table class="w-full text-sm">
+    <thead><tr class="text-left muted"><th class="p-3">Sana</th><th class="p-3">Tur</th><th class="p-3">Nomi</th><th class="p-3 text-right">Ball</th><th class="p-3 text-right">Foiz</th><th class="p-3 text-center">Baho / natija</th><th class="p-3 text-right">O'rin</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="border-t border-line cursor-pointer hover:bg-brand/5" @click="toggle('{{ r.kind }}', {{ r.id }})" tabindex="0" @keydown.enter="toggle('{{ r.kind }}', {{ r.id }})">
+        <td class="p-3 whitespace-nowrap">{{ r.date|date:"d.m.Y H:i" }}</td>
+        <td class="p-3 whitespace-nowrap">{{ r.kind_label }}</td>
+        <td class="p-3 max-w-[16rem] truncate">{{ r.name }}</td>
+        <td class="p-3 text-right num">{% if r.score is not None %}{{ r.score }}{% else %}—{% endif %}</td>
+        <td class="p-3 text-right num font-bold">{{ r.percent|floatformat:"-1" }}%</td>
+        <td class="p-3 text-center font-bold {% if r.result == "O'tdi" %}text-ok-dark{% elif r.result == "O'tmadi" %}text-bad-dark{% endif %}">{{ r.result }}</td>
+        <td class="p-3 text-right num">{% if r.rank %}{{ r.rank }}{% else %}—{% endif %}</td>
+      </tr>
+      <tr x-show="open === '{{ r.kind }}-{{ r.id }}'" x-cloak class="bg-surface">
+        <td colspan="7" class="p-4">
+          <template x-if="loading"><p class="muted">Yuklanmoqda...</p></template>
+          <template x-if="!loading && detail && detail.locked"><p class="font-semibold">🔒 Natijalar hali ochilmagan: o'qituvchi «Natijalarni ochish»ni bermagan.</p></template>
+          <template x-if="!loading && detail && !detail.locked">
+            <div class="space-y-3">
+              <p x-show="detail.review_url"><a :href="detail.review_url" class="underline text-brand font-bold" target="_blank">To'liq ko'rib chiqish (tushuntirishlar bilan) →</a></p>
+              <template x-for="it in detail.items" :key="it.number">
+                <div class="rounded-2xl border p-3" :class="it.is_correct ? 'border-ok/50 bg-ok/5' : 'border-bad/50 bg-bad/5'">
+                  <div class="flex gap-2 font-bold"><span x-text="it.is_correct ? '✅' : '❌'"></span><span x-text="it.number + '. ' + it.text"></span></div>
+                  <div class="text-xs muted" x-show="it.topic" x-text="it.topic"></div>
+                  <pre x-show="it.code" class="code-block text-xs mt-2 overflow-x-auto" x-text="it.code"></pre>
+                  <ul class="mt-2 space-y-1">
+                    <template x-for="o in it.options" :key="o.text">
+                      <li class="text-sm rounded-lg px-2 py-1" :class="o.correct ? 'bg-ok/20 font-bold' : (o.selected ? 'bg-bad/20' : '')">
+                        <span x-text="o.correct ? '✔ ' : (o.selected ? '✘ ' : '• ')"></span><span x-text="o.text"></span>
+                        <span x-show="o.selected" class="text-xs muted"> (tanlangan)</span>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+              <p x-show="!detail.items.length" class="muted">Ma'lumot yo'q.</p>
+            </div>
+          </template>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="p-6 text-center muted">Hali tugatilgan urinish yo'q.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<script>
+function attemptHistory(base) {
+  return {
+    open: '', loading: false, detail: null,
+    async toggle(kind, id) {
+      const key = kind + '-' + id;
+      if (this.open === key) { this.open = ''; return; }
+      this.open = key; this.loading = true; this.detail = null;
+      try {
+        const r = await fetch(base + kind + '/' + id + '/', { headers: { 'X-Requested-With': 'fetch' } });
+        this.detail = r.ok ? await r.json() : { locked: false, items: [] };
+      } catch (e) { this.detail = { locked: false, items: [] }; }
+      this.loading = false;
+    },
+  };
+}
+</script>

@@ -1,0 +1,80 @@
+{% extends "student/base.html" %}
+{% block title %}Profil — Bilimdon{% endblock %}
+{% block content %}
+<div x-data="codeChange()" class="space-y-6">
+  {% csrf_token %}
+  <!-- tepada -->
+  <div class="card p-5 flex flex-wrap items-center gap-4">
+    {% include "students/_icon.html" with color=student.color cls="w-20 h-20" %}
+    <div class="flex-1 min-w-0">
+      <h1 class="font-kid font-extrabold text-3xl leading-tight">{{ student.first_name }} {{ student.last_name }}</h1>
+      <p class="muted font-semibold">{{ student.school_class.name }} sinf</p>
+      <p class="text-xs muted mt-1">Ism va sinfni faqat o'qituvchi o'zgartira oladi.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn-3d btn-ghost sm" @click="open=!open">🔑 Kodni o'zgartirish</button>
+      <form method="post" action="{% url 'student_logout' %}">{% csrf_token %}<button class="btn-3d btn-bad sm">Chiqish</button></form>
+    </div>
+  </div>
+
+  <!-- kodni o'zgartirish -->
+  <form x-show="open" x-cloak @submit.prevent="submit" class="card p-5 space-y-3 max-w-md">
+    <h2 class="font-kid font-extrabold text-xl">Kodni o'zgartirish</h2>
+    <input x-model="current" type="password" autocomplete="off" placeholder="Hozirgi kod" class="input" aria-label="Hozirgi kod">
+    <input x-model="code" type="password" autocomplete="off" maxlength="20" placeholder="Yangi kod (6–20 ta lotin harf/raqam)" class="input" aria-label="Yangi kod">
+    <input x-model="code2" type="password" autocomplete="off" maxlength="20" placeholder="Yangi kodni qayta kiriting" class="input" aria-label="Yangi kodni qayta kiriting">
+    <p x-show="msg" class="text-sm font-bold" :class="ok ? 'text-ok-dark' : 'text-bad-dark'" x-text="msg"></p>
+    <button class="btn-3d btn-brand sm" :disabled="busy">Saqlash</button>
+  </form>
+
+  <!-- statistika kartalari -->
+  <div class="grid grid-cols-3 gap-3">
+    <div class="card p-4 text-center"><div class="text-xs muted font-bold uppercase">Yechilgan testlar</div><div class="font-kid font-extrabold text-4xl text-brand">{{ summary.count }}</div></div>
+    <div class="card p-4 text-center"><div class="text-xs muted font-bold uppercase">O'rtacha foiz</div><div class="font-kid font-extrabold text-4xl text-brand">{{ summary.average }}%</div></div>
+    <div class="card p-4 text-center"><div class="text-xs muted font-bold uppercase">Eng yaxshi</div><div class="font-kid font-extrabold text-4xl text-ok-dark">{{ summary.best }}%</div></div>
+  </div>
+
+  {% include "students/_growth.html" %}
+
+  <section>
+    <h2 class="font-kid font-extrabold text-2xl mb-3">💪 Kuchli va zaif tomonlar</h2>
+    {% include "students/_breakdown.html" with show_practice=True %}
+  </section>
+
+  <section>
+    <h2 class="font-kid font-extrabold text-2xl mb-3">🗂️ Urinishlar tarixi</h2>
+    {% include "students/_history.html" %}
+  </section>
+
+  <section>
+    <h2 class="font-kid font-extrabold text-2xl mb-3">🏅 Nishonlar</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {% for b in badges %}
+      <div class="card p-3 text-center {% if not b.earned %}opacity-40 grayscale{% endif %}" title="{{ b.hint }}">
+        <div class="text-4xl">{{ b.icon }}</div><div class="font-extrabold text-sm">{{ b.title }}</div><div class="text-xs muted">{{ b.hint }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+<script>
+function codeChange() {
+  return {
+    open: false, current: '', code: '', code2: '', msg: '', ok: false, busy: false,
+    async submit() {
+      this.msg = ''; this.busy = true;
+      try {
+        const r = await fetch('{% url "student_change_code" %}', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+          body: JSON.stringify({ current: this.current, code: this.code, code2: this.code2 }),
+        });
+        const d = await r.json();
+        this.ok = !!d.ok; this.msg = d.ok ? 'Kod o\'zgartirildi ✓ Yangi kodni yozib qo\'y!' : d.message;
+        if (d.ok) { this.current = this.code = this.code2 = ''; }
+      } catch (e) { this.ok = false; this.msg = "Aloqa xatosi"; }
+      this.busy = false;
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -28,7 +28,7 @@
       <div class="flex flex-wrap justify-center gap-3 mt-6 max-h-56 overflow-hidden">
         <template x-for="p in waitingList" :key="p.id">
           <div class="flex items-center gap-2 bg-white/15 rounded-2xl pl-1 pr-4 py-1 anim-pop">
-            <div class="w-12 h-12 rounded-full overflow-hidden" x-avatar="p.avatar"></div><span class="text-xl font-bold" x-text="p.name"></span>
+            <div class="w-12 h-12 rounded-full overflow-hidden" x-usericon="p.color"></div><span class="text-xl font-bold" x-text="p.name"></span>
           </div>
         </template>
       </div>
@@ -49,7 +49,7 @@
       <template x-for="p in snap.participants.filter(p => p.rank && p.rank <= 10 && p.status !== 'kicked').slice(0, 10)" :key="p.id">
         <div class="rank-row flex items-center gap-4 rounded-2xl px-5 h-16 bg-white/15 text-2xl lg:text-3xl" :style="`transform:translateY(${snap.participants.filter(x => x.rank && x.rank <= 10 && x.status !== 'kicked').slice(0,10).findIndex(x => x.id === p.id) * 72}px)`">
           <span class="w-12 font-kid font-extrabold" x-text="p.rank"></span>
-          <span class="w-12 h-12 rounded-full overflow-hidden flex-none" x-avatar="p.avatar"></span>
+          <span class="w-12 h-12 rounded-full overflow-hidden flex-none" x-usericon="p.color"></span>
           <span class="flex-1 truncate font-bold" x-text="p.name"></span>
           <span class="text-lg opacity-70" x-text="p.school_class"></span>
           <span class="font-kid font-extrabold w-36 text-right num" x-text="p.score"></span>

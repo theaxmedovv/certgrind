@@ -1,0 +1,33 @@
+{% extends "teacher/base.html" %}
+{% block title %}{{ c.name }} — mashq sozlamalari{% endblock %}
+{% block content %}
+<a href="{% url 'classes' %}" class="text-sm muted hover:underline">← Sinflar</a>
+<h1 class="text-2xl font-extrabold mt-1 mb-4">{{ c.name }}: mashq testi sozlamalari</h1>
+
+<form method="post" class="space-y-5 max-w-3xl">{% csrf_token %}
+  <div class="card p-5 space-y-3">
+    <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" name="practice_enabled" value="1" class="w-5 h-5" {% if setting.practice_enabled %}checked{% endif %}>
+      <span><b>Mashq testi yoqilgan</b><span class="block text-sm muted">O'chirilsa, bu sinf o'quvchilari mashq testini yecha olmaydi (PCEP va statistika ishlayveradi).</span></span></label>
+    <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" name="topics_restricted" value="1" class="w-5 h-5" {% if setting.topics_restricted %}checked{% endif %}>
+      <span><b>Faqat tanlangan mavzular ochiq</b><span class="block text-sm muted">O'chiq bo'lsa, savoli bor hamma mavzu ochiq. Yoqilsa, faqat quyida belgilanganlar (masalan, o'tilgan mavzular).</span></span></label>
+  </div>
+
+  <div class="card p-5">
+    <h2 class="font-extrabold mb-3">Mavzularni ochish / yopish</h2>
+    {% for s in subjects %}
+    <div class="mb-4">
+      <div class="font-bold mb-1">{{ s.subject.name }} <span class="text-xs muted">({{ s.subject.teacher.first_name|default:s.subject.teacher.username }})</span></div>
+      <div class="grid sm:grid-cols-2 gap-1.5">
+        {% for x in s.topics %}
+        <label class="flex items-center gap-2 rounded-xl border border-line px-3 py-2 cursor-pointer hover:bg-brand/5">
+          <input type="checkbox" name="topics" value="{{ x.t.pk }}" class="w-4 h-4" {% if x.open %}checked{% endif %}>
+          <span class="flex-1 truncate">{{ x.t.name }}</span><span class="text-xs muted">{{ x.t.n }} ta savol</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% empty %}<p class="muted">Savoli bor mavzu yo'q.</p>{% endfor %}
+  </div>
+  <button class="btn-3d btn-brand">Saqlash</button>
+</form>
+{% endblock %}

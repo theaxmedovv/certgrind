@@ -3,17 +3,106 @@
 {% block body_class %}bg-student-anim kid{% endblock %}
 {% block body %}
 <div class="floaters" aria-hidden="true">
-  {% for s in "?★✦?◆●★?▲■" %}<span style="left:{% widthratio forloop.counter 10 100 %}%;top:{% widthratio forloop.counter0 6 80 %}%;animation-delay:-{{ forloop.counter }}s">{{ s }}</span>{% endfor %}
+  {% for s in "★✦◆●★▲■✦" %}<span style="left:{% widthratio forloop.counter 9 100 %}%;top:{% widthratio forloop.counter0 6 80 %}%;animation-delay:-{{ forloop.counter }}s">{{ s }}</span>{% endfor %}
 </div>
-<div class="relative z-10 min-h-screen flex flex-col items-center justify-center p-4 page-in">
-  <div class="font-kid font-extrabold text-6xl drop-shadow-lg mb-6 flex items-center gap-2"><span class="anim-bob inline-block">🧠</span> Bilimdon</div>
-  <form method="get" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-6 w-full max-w-sm space-y-4">
-    <label class="block font-extrabold text-slate-600">Xona raqamini kiriting</label>
-    <input name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autofocus
-           class="w-full border-2 border-slate-200 rounded-2xl px-4 py-3 text-center text-4xl tracking-widest font-kid font-extrabold focus:border-brand outline-none" required>
-    <button class="btn-3d btn-brand w-full text-xl py-4">Kirish →</button>
-    <p class="text-center text-sm"><a href="{% url 'login' %}" class="text-slate-500 underline">O'qituvchi kirishi</a></p>
-  </form>
-  <a href="{% url 'pcep:home' %}" class="mt-4 btn-3d w-full max-w-sm text-center py-3 bg-white text-slate-800 rounded-2xl font-extrabold">🐍 PCEP tayyorgarlik</a>
+<div class="relative z-10 min-h-screen p-4 sm:p-6 page-in" x-data="homeJoin()" x-cloak>
+  {% csrf_token %}
+  <div class="max-w-4xl mx-auto">
+    <header class="flex items-center gap-3 mb-6">
+      <a href="{% url 'student_profile' %}" class="flex items-center gap-3 min-w-0 group">
+        {% include "students/_icon.html" with color=student.color cls="w-14 h-14 ring-4 ring-white/60" %}
+        <div class="leading-tight min-w-0">
+          <div class="font-kid font-extrabold text-2xl truncate group-hover:underline">{{ student.first_name }} {{ student.last_name }}</div>
+          <div class="text-sm opacity-80 font-bold">{{ student.school_class.name }} sinf</div>
+        </div>
+      </a>
+      <form method="post" action="{% url 'student_logout' %}" class="ml-auto">{% csrf_token %}
+        <button class="btn-3d btn-glass sm">Chiqish</button>
+      </form>
+    </header>
+
+    <div class="grid gap-5 sm:grid-cols-2">
+
+      <!-- 🎮 GURUH O'YINI -->
+      <div class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 {% if not open_room and not live %}opacity-80{% endif %}">
+        <div class="flex items-center gap-3"><span class="text-5xl">🎮</span>
+          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">Guruh o'yini</h2>
+            <p class="text-sm text-slate-500 font-semibold">O'qituvchi ochgan xonaga qo'shil</p></div></div>
+        {% if live %}
+        <a href="/play/" class="btn-3d btn-ok" @click="resume('{{ live.session_token }}')">▶ «{{ live.room.name }}» ga qaytish</a>
+        {% endif %}
+        {% if open_room %}
+        <form @submit.prevent="join" class="space-y-2">
+          <input x-model="code" inputmode="numeric" maxlength="6" placeholder="Xona raqami" autocomplete="off" aria-label="Xona raqami"
+                 class="w-full border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-center text-2xl tracking-widest font-kid font-extrabold focus:border-brand outline-none">
+          <input x-model="password" type="password" placeholder="Xona paroli" autocomplete="off" aria-label="Xona paroli"
+                 class="w-full border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-center text-lg font-bold focus:border-brand outline-none">
+          <p x-show="error" class="text-bad-dark font-bold text-sm text-center" x-text="error"></p>
+          <button class="btn-3d btn-brand w-full" :disabled="busy">Qo'shilish →</button>
+        </form>
+        {% else %}
+        <p class="text-sm font-bold text-slate-500 bg-slate-100 rounded-2xl p-3 text-center">Hozir o'qituvchi ochgan xona yo'q. Xona ochilganda shu yerdan qo'shilasan.</p>
+        {% endif %}
+      </div>
+
+      <!-- 📝 MASHQ TESTI -->
+      <a href="{% if practice_enabled %}{% url 'practice' %}{% else %}#{% endif %}" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 {% if practice_enabled %}hover:-translate-y-1 transition{% else %}opacity-60 cursor-not-allowed{% endif %}">
+        <div class="flex items-center gap-3"><span class="text-5xl">📝</span>
+          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">Mashq testi</h2>
+            <p class="text-sm text-slate-500 font-semibold">O'zing, istalgan vaqt, yolg'iz yech</p></div></div>
+        <p class="text-sm font-semibold text-slate-600">{% if practice_enabled %}Mavzularni tanla, savollar sonini belgila va bilimingni sina.{% else %}O'qituvchi sinfing uchun mashq testini hozircha o'chirib qo'ygan.{% endif %}</p>
+        <span class="btn-3d btn-sun mt-auto">{% if practice_enabled %}Mashq qilish →{% else %}Yopiq{% endif %}</span>
+      </a>
+
+      <!-- 🐍 PCEP -->
+      <a href="{% url 'pcep:home' %}" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 hover:-translate-y-1 transition">
+        <div class="flex items-center gap-3"><span class="text-5xl">🐍</span>
+          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">PCEP</h2>
+            <p class="text-sm text-slate-500 font-semibold">Tayyorgarlik bo'limi</p></div></div>
+        <p class="text-sm font-semibold text-slate-600">Modullar va aralash test. Urinishlaring profilingda saqlanadi.</p>
+        <span class="btn-3d btn-ice mt-auto">Boshlash →</span>
+      </a>
+
+      <!-- 📊 STATISTIKAM -->
+      <a href="{% url 'student_stats' %}" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 hover:-translate-y-1 transition">
+        <div class="flex items-center gap-3"><span class="text-5xl">📊</span>
+          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">Statistikam</h2>
+            <p class="text-sm text-slate-500 font-semibold">Kuchli va zaif tomonlaring</p></div></div>
+        <p class="text-sm font-semibold text-slate-600">Qaysi mavzularni yaxshi bilasan, qaysilarini takrorlash kerak — hammasi shu yerda.</p>
+        <span class="btn-3d btn-ok mt-auto">Ko'rish →</span>
+      </a>
+    </div>
+  </div>
 </div>
+
+<script>
+function homeJoin() {
+  return {
+    code: '', password: '', error: '', busy: false,
+    resume(token) { try { localStorage.setItem('pt', token); } catch (e) {} },
+    async join() {
+      this.error = '';
+      if (this.code.length !== 6) return (this.error = "Xona raqami 6 ta raqamdan iborat 🙂");
+      if (!this.password) return (this.error = "Xona parolini kiriting 🙂");
+      this.busy = true;
+      try {
+        const r = await fetch('{% url "join_api" %}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+          body: JSON.stringify({ code: this.code, password: this.password }),
+        });
+        const d = await r.json();
+        if (!d.ok) {
+          this.busy = false;
+          const friendly = { auth: "Parol yoki xona raqami noto'g'ri, yana urinib ko'r 🙂", finished: 'Bu test allaqachon tugagan 🙂' };
+          return (this.error = friendly[d.code] || d.message);
+        }
+        localStorage.setItem('pt', d.token);
+        localStorage.removeItem('queue');
+        location.href = '/play/';
+      } catch (e) { this.busy = false; this.error = "Aloqa xatosi, qayta urinib ko'r 🙂"; }
+    },
+  };
+}
+</script>
 {% endblock %}

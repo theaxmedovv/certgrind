@@ -1,0 +1,20 @@
+{# Bitta mavzu/bo'lim qatori: r — analytics._row() natijasi #}
+<div class="py-2">
+  <div class="flex items-center justify-between gap-3 text-sm">
+    <span class="font-bold truncate">{{ r.label }}</span>
+    <span class="flex items-center gap-2 flex-none">
+      {% if r.trend == "up" %}<span class="text-ok-dark font-extrabold" title="Yaxshilanmoqda">↑</span>{% elif r.trend == "down" %}<span class="text-bad-dark font-extrabold" title="Pasaymoqda">↓</span>{% elif r.trend == "flat" %}<span class="muted" title="O'zgarmagan">→</span>{% endif %}
+      {% if r.status == "nodata" %}<span class="muted text-xs font-semibold">Ma'lumot yetarli emas</span>
+      {% else %}<span class="font-extrabold num">{{ r.percent }}%</span>{% endif %}
+    </span>
+  </div>
+  <div class="h-3 rounded-full bg-line overflow-hidden mt-1" role="progressbar" aria-valuenow="{{ r.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ r.label }}">
+    <div class="h-full rounded-full {% if r.status == 'strong' %}bg-ok{% elif r.status == 'medium' %}bg-sun{% elif r.status == 'weak' %}bg-bad{% else %}bg-slate-300{% endif %}" style="width: {{ r.percent }}%"></div>
+  </div>
+  <div class="text-xs muted mt-0.5">{{ r.status_label }} · {{ r.correct }}/{{ r.answered }} ta to'g'ri javob</div>
+  {% if r.struggling %}
+  <div class="text-xs mt-1 text-bad-dark dark:text-bad font-semibold">Qiynalayotganlar:
+    {% for x in r.struggling %}<a href="{% url 'student_detail' x.student.pk %}" class="underline">{{ x.student.first_name }} {{ x.student.last_name }} ({{ x.percent }}%)</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+  </div>
+  {% endif %}
+</div>

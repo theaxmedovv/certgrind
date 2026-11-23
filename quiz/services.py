@@ -9,20 +9,20 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from questions.models import SchoolClass
 from rooms.models import Room, RoomEvent
+from students import stats as student_stats
 
 from . import events, ranking, timer
 from .models import Answer, Participant, ParticipantQuestion, PowerUpCode, Violation
 
 log = logging.getLogger(__name__)
 
-AVATARS = [f"a{i:02d}" for i in range(1, 25)]  # SVG avatar kalitlari (frontend: Avatar.svg)
-
 MAX_POINTS = 1000
 MIN_POINTS = 500
 STREAK_TARGET = 3
 MAX_UNUSED_CODES = 2
+WRONG_STREAK_LIMIT = 5  # shuncha ketma-ket xatodan keyin o'quvchi muzlaydi
+WRONG_FREEZE_SECONDS = 30
 
 P = Participant.Status
 R = Room.Status
@@ -102,31 +102,31 @@ def _finish_participant(p, now=None):
 
 
 # ---------------------------------------------------------------- kirish
-def join_room(code, password, first_name, last_name, class_id, avatar):
+def join_room(code, password, student):
+    """Faqat hisobiga kirgan o'quvchi, xona raqami va paroli bilan. Ism va sinf profildan olinadi."""
     code = (code or "").strip()
-    first_name, last_name = (first_name or "").strip(), (last_name or "").strip()
-    if not (first_name and last_name):
-        raise GameError("name", "Ism va familiyani kiriting")
-    if len(first_name) > 60 or len(last_name) > 60:
-        raise GameError("name", "Ism yoki familiya juda uzun")
+    if student is None or not student.is_active:
+        raise GameError("auth", "Avval hisobingga kir")
     room = Room.objects.filter(code=code).first()
     if not room or not room.check_password(password or ""):
         raise GameError("auth", "Xona raqami yoki parol noto'g'ri")
-    school_class = SchoolClass.objects.filter(pk=class_id).first()
-    if not school_class:
-        raise GameError("class", "Sinfni tanlang")
-    if avatar not in AVATARS:
-        avatar = AVATARS[0]
+    # bitta o'quvchi — xonada bitta ishtirokchi: qayta kirsa o'sha yozuv qaytadi
+    existing = Participant.objects.filter(room=room, student=student).first()
+    if existing:
+        if existing.status == P.KICKED:
+            raise GameError("kicked", "Siz bu testdan chetlatilgansiz")
+        return existing
     room = refresh_room_clock(room)
     if room.status == R.FINISHED:
         raise GameError("finished", "Bu test yakunlangan")
+    school_class = student.school_class
     late = room.status in (R.RUNNING, R.PAUSED)
     p = Participant.objects.create(
         room=room,
-        first_name=first_name,
-        last_name=last_name,
+        student=student,
+        first_name=student.first_name,
+        last_name=student.last_name,
         school_class=school_class,
-        avatar=avatar,
         status=P.PENDING if late else P.WAITING,
         is_late=late,
     )
@@ -419,9 +419,11 @@ def _check_can_play(p, room):
         raise GameError("frozen", "Ekraningiz muzlagan")
 
 
-def _answer_payload(p, ans, new_code=None, duplicate=False):
+def _answer_payload(p, ans, new_code=None, duplicate=False, wrong_freeze=False):
     p.refresh_from_db()
     room = p.room
+    now = timezone.now()
+    frozen_left = round((p.frozen_until - now).total_seconds(), 1) if _is_frozen(p, now) else 0
     codes = list(
         PowerUpCode.objects.filter(participant=p, is_used=False).values_list("code", flat=True)
     )
@@ -445,6 +447,12 @@ def _answer_payload(p, ans, new_code=None, duplicate=False):
         "interval": room.interval_seconds,
         "duplicate": duplicate,
         "powerups": powerup_flags(room),
+        "frozen_left": frozen_left,
+        "freeze_text": (
+            f"❄️ {WRONG_STREAK_LIMIT} ta ketma-ket xato! Ekraning {WRONG_FREEZE_SECONDS} soniyaga muzladi"
+            if wrong_freeze
+            else None
+        ),
     }
 
 
@@ -470,6 +478,7 @@ def _new_code():
 def submit_answer(pid, position, option_id, client_uuid):
     """Javobni qabul qiladi. client_uuid bo'yicha idempotent."""
     new_code = None
+    wrong_freeze = False
     with transaction.atomic():
         p = Participant.objects.select_for_update().select_related("room").get(pk=pid)
         dup = Answer.objects.filter(client_uuid=client_uuid).first()
@@ -485,7 +494,7 @@ def submit_answer(pid, position, option_id, client_uuid):
         except (TypeError, ValueError):
             raise GameError("value", "Noto'g'ri so'rov")
         pq = (
-            ParticipantQuestion.objects.select_related("room_question")
+            ParticipantQuestion.objects.select_related("room_question__question")
             .filter(participant=p, position=position)
             .first()
         )
@@ -517,8 +526,15 @@ def submit_answer(pid, position, option_id, client_uuid):
             response_ms=response_ms,
             client_uuid=client_uuid,
         )
+        # statistika (guruh o'yinidagi barcha aylanalar hisoblanadi)
+        src_question = pq.room_question.question
+        if p.student_id and src_question is not None:
+            student_stats.record_answer(
+                p.student, student_stats.StudentTopicStat.Source.ROOM, src_question.topic_id, correct
+            )
         p.score += points
         if correct:
+            p.wrong_streak = 0
             p.streak += 1
             if (
                 room.powerups_enabled
@@ -534,6 +550,10 @@ def submit_answer(pid, position, option_id, client_uuid):
                     p.streak = STREAK_TARGET
         else:
             p.streak = 0
+            p.wrong_streak += 1
+            if p.wrong_streak >= WRONG_STREAK_LIMIT:
+                p.wrong_streak = 0
+                wrong_freeze = True
         p.current_index = position + 1
         if not ParticipantQuestion.objects.filter(participant=p, position=p.current_index).exists():
             # aylana tugadi: vaqt bor ekan yangi aylana boshlanadi, vaqt tugagan bo'lsa yakun
@@ -543,10 +563,19 @@ def submit_answer(pid, position, option_id, client_uuid):
             else:
                 p.status = P.FINISHED
                 p.finished_at = now
-        p.save(update_fields=["score", "streak", "current_index", "current_round", "status", "finished_at"])
+        # ketma-ket xato limiti: o'quvchi muzlaydi (test tugagan bo'lsa muzlatishning ma'nosi yo'q)
+        wrong_freeze = wrong_freeze and p.status == P.ACTIVE
+        if wrong_freeze:
+            p.frozen_until = now + timedelta(seconds=WRONG_FREEZE_SECONDS)
+        p.save(update_fields=[
+            "score", "streak", "wrong_streak", "frozen_until",
+            "current_index", "current_round", "status", "finished_at",
+        ])
     ranking.update(p)
+    if wrong_freeze:
+        schedule_unfreeze(p)
     events.teacher_update(room, throttle=True)
-    return _answer_payload(p, ans, new_code=new_code)
+    return _answer_payload(p, ans, new_code=new_code, wrong_freeze=wrong_freeze)
 
 
 # ---------------------------------------------------------------- qoidabuzarlik
@@ -695,7 +724,7 @@ def student_state(pid):
             "id": p.id,
             "name": f"{p.first_name} {p.last_name}",
             "school_class": p.school_class.name,
-            "avatar": p.avatar,
+            "color": p.color,
             "score": p.score,
             "streak": p.streak,
             "streak_target": STREAK_TARGET,
@@ -746,7 +775,7 @@ def student_state(pid):
     state["phase"] = phase
     if phase == "lobby":
         state["players"] = [
-            {"id": x.id, "name": x.first_name, "avatar": x.avatar}
+            {"id": x.id, "name": x.first_name, "color": x.color}
             for x in room.participants.filter(status=P.WAITING).order_by("-joined_at")[:60]
         ]
     if phase in ("question", "ready", "paused", "frozen", "locked"):

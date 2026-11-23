@@ -1,0 +1,63 @@
+{% extends "teacher/base.html" %}
+{% block title %}O'quvchilar — Bilimdon{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3 mb-4">
+  <h1 class="text-2xl font-extrabold">O'quvchilar</h1>
+  <a href="{% url 'class_analysis' %}" class="btn-3d btn-ghost sm ml-auto">📊 Sinf tahlili</a>
+</div>
+
+<form method="get" class="flex flex-wrap gap-2 mb-4">
+  <select name="sinf" class="input !w-auto" onchange="this.form.submit()" aria-label="Sinf">
+    <option value="">Hamma sinflar</option>
+    {% for c in classes %}<option value="{{ c.pk }}" {% if sel_class == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <input name="q" value="{{ q }}" placeholder="Ism yoki familiya" class="input !w-56" aria-label="Qidirish">
+  <button class="btn-3d btn-brand sm">Qidirish</button>
+</form>
+
+{% if pending %}
+<div class="card p-4 mb-5 border-sun">
+  <h2 class="font-extrabold mb-2">🕒 Tasdiq kutayotganlar ({{ pending|length }})</h2>
+  <ul class="divide-y divide-line">
+    {% for s in pending %}
+    <li class="py-2 flex flex-wrap items-center gap-3">
+      {% include "students/_icon.html" with color=s.color cls="w-8 h-8" %}
+      <span class="font-bold">{{ s.first_name }} {{ s.last_name }}</span><span class="chip">{{ s.school_class.name }}</span>
+      {% if s.is_duplicate %}<span class="chip !bg-sun/30 !text-sun-dark" title="Bu sinfda xuddi shunday ism-familiya bor">takror ism</span>{% endif %}
+      <span class="text-xs muted">{{ s.created_at|date:"d.m.Y H:i" }}</span>
+      <form method="post" action="{% url 'student_decide' s.pk %}" class="ml-auto flex gap-2">{% csrf_token %}
+        <button name="action" value="approve" class="btn-3d btn-ok sm">Tasdiqlash</button>
+        <button name="action" value="reject" class="btn-3d btn-bad sm" onclick="return confirm('So\'rov rad etilsinmi?')">Rad etish</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead><tr class="text-left muted">
+      <th class="p-3">O'quvchi</th><th class="p-3">Sinf</th>
+      <th class="p-3 text-right" title="Guruh o'yinlari soni">🎮 O'yin</th>
+      <th class="p-3 text-right">📝 Mashq testlari</th><th class="p-3 text-right">🐍 PCEP urinishlari</th>
+      <th class="p-3">Oxirgi faollik</th></tr></thead>
+    <tbody>
+    {% for s in students %}
+      <tr class="border-t border-line hover:bg-brand/5">
+        <td class="p-3"><a href="{% url 'student_detail' s.pk %}" class="flex items-center gap-2 font-bold hover:underline">
+          {% include "students/_icon.html" with color=s.color cls="w-8 h-8" %}{{ s.first_name }} {{ s.last_name }}
+          {% if s.is_duplicate %}<span class="chip !bg-sun/30 !text-sun-dark" title="Bu sinfda xuddi shunday ism-familiya bor">takror ism</span>{% endif %}</a></td>
+        <td class="p-3">{{ s.school_class.name }}</td>
+        <td class="p-3 text-right num">{{ s.room_n }}</td>
+        <td class="p-3 text-right num">{{ s.practice_n }}</td>
+        <td class="p-3 text-right num">{{ s.pcep_n }}</td>
+        <td class="p-3 whitespace-nowrap">{% if s.last_active_at %}{{ s.last_active_at|date:"d.m.Y H:i" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="p-6 text-center muted">O'quvchilar yo'q. O'quvchilar sinf kodi bilan o'zlari ro'yxatdan o'tadi — kodni <a href="{% url 'classes' %}" class="underline">Sinflar</a> bo'limida ko'rasiz.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

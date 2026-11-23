@@ -5,32 +5,20 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from questions.models import SchoolClass
 from rooms.models import Room
+from students.auth import current_student
 
 from . import services
 from .services import GameError
 
 
-def home(request):
-    code = request.GET.get("code", "").strip()
-    if code:
-        return redirect("join", code=code)
-    return render(request, "student/home.html")
-
-
 def join_page(request, code):
+    """QR-kod manzili: kirgan o'quvchiga parol so'raladi, kirmaganga avval hisobga kirish."""
+    student = current_student(request)
+    if student is None:
+        return redirect(f"/hisob/kirish/?next=/kirish/{code}/")
     room = Room.objects.filter(code=code).first()
-    return render(
-        request,
-        "student/join.html",
-        {
-            "code": code,
-            "room": room,
-            "classes": SchoolClass.objects.all(),
-            "avatars": services.AVATARS,
-        },
-    )
+    return render(request, "student/join.html", {"code": code, "room": room, "student": student})
 
 
 def _client_ip(request):
@@ -47,16 +35,12 @@ def join_api(request):
             return JsonResponse({"ok": False, "message": "Juda ko'p urinish. Bir daqiqa kuting."}, status=429)
     except Exception:
         pass
+    student = current_student(request)
+    if student is None:
+        return JsonResponse({"ok": False, "message": "Avval hisobingga kir", "code": "login"}, status=401)
     try:
         data = json.loads(request.body or "{}")
-        p = services.join_room(
-            data.get("code"),
-            data.get("password"),
-            data.get("first_name"),
-            data.get("last_name"),
-            data.get("school_class"),
-            data.get("avatar"),
-        )
+        p = services.join_room(data.get("code"), data.get("password"), student)
     except GameError as e:
         return JsonResponse({"ok": False, "message": e.message, "code": e.code}, status=400)
     except ValueError:

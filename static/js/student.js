@@ -252,6 +252,13 @@ function student() {
       this.prevTop = m.top5;
       Sfx.play(m.correct ? 'correct' : 'wrong');
       if (m.correct) FX.light();
+      if (m.frozen_left > 0) {
+        // ketma-ket xato uchun muzlash: muz ekrani darhol chiqadi, keyingi savol muzlash tugagach keladi
+        this._frozenUntil = performance.now() + m.frozen_left * 1000;
+        this.frozenLeft = m.frozen_left;
+        if (m.freeze_text) setTimeout(() => this.onNotice({ kind: 'freeze', text: m.freeze_text }), 500);
+        else this.iceShown = true;
+      }
       if (m.new_code) setTimeout(() => { Sfx.play('streak'); FX.confetti(false); }, 700);
       clearTimeout(this._intervalTimer);
       this._intervalStart = performance.now();
@@ -298,7 +305,7 @@ function student() {
       if (this.st) this.st.me.score = m.score;
       this.runReel(m);
     },
-    // "Baraban": avatarlar tez aylanadi, sekinlashib nishonda to'xtaydi, so'ng raqam aylanib to'xtaydi
+    // "Baraban": ikonkalar tez aylanadi, sekinlashib nishonda to'xtaydi, so'ng raqam aylanib to'xtaydi
     async runReel(m) {
       const id = (this._reelId = Math.random());
       const alive = () => this._reelId === id && this.picker;
@@ -454,7 +461,7 @@ function student() {
       };
       const img = new Image();
       img.onload = () => draw(img); img.onerror = () => draw(null);
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Avatar.svg(me.avatar, ''));
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(UserIcon.svg(me.color, ''));
     },
     toggleMusic() { this.music = !this.music; Sfx.setPref('music', this.music); if (this.muted) this.toggleMute(); Sfx.unlock(); Sfx.music(this.music); },
     toggleMute() { this.muted = Sfx.toggleMute(); if (!this.muted && this.music) Sfx.music(true); },
