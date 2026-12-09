@@ -1,67 +1,83 @@
-{% extends "base.html" %}
-{% block title %}Natija — PCEP{% endblock %}
-{% block body_class %}bg-surface text-ink{% endblock %}
-{% block head %}
-<style>
-  .bigring { --p: 0; width: 180px; height: 180px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto;
-    background: conic-gradient(var(--rc) calc(var(--p) * 1%), rgb(var(--c-line)) 0); transition: background .1s; }
-  .bigring > div { width: 146px; height: 146px; border-radius: 50%; background: rgb(var(--c-card)); display: grid; place-items: center; }
-</style>
-{% endblock %}
-{% block body %}
-<div class="max-w-xl mx-auto p-4 sm:p-6 page-in"
+{% extends base_template|default:"student/base.html" %}
+{% block title %}Natija — PCEP — Bilimdon{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto"
      x-data="{ shown: 0, target: {{ attempt.percent|floatformat:0 }},
        init() { const t0 = performance.now(), dur = 1100;
          const step = n => { const k = Math.min(1, (n - t0) / dur); this.shown = Math.round(this.target * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
          requestAnimationFrame(step);
-         {% if passed %}setTimeout(() => window.confetti && confetti({ particleCount: 140, spread: 80, origin: { y: .35 } }), 500);{% endif %} } }">
-  <a href="{% url 'pcep:home' %}" class="text-sm text-muted hover:underline">← PCEP</a>
+         {% if passed and owner %}setTimeout(() => window.FX && FX.confetti(false), 500);{% endif %} } }">
 
-  <div class="text-center mt-4">
-    <div class="bigring" :style="'--p:' + shown + ';--rc:{% if passed %}rgb(var(--c-ok)){% else %}rgb(var(--c-sun)){% endif %}'">
-      <div><span class="font-kid font-extrabold text-5xl"><span x-text="shown"></span>%</span></div>
+  <a href="{% if owner %}{% url 'pcep:home' %}{% elif attempt.student_id %}{% url 'student_detail' attempt.student_id %}{% else %}{% url 'pcep:panel' %}{% endif %}" class="inline-flex items-center gap-1.5 text-sm font-bold muted hover:text-brand mb-4">
+    <i data-lucide="arrow-left" class="w-4 h-4"></i> {% if owner %}PCEP bo'limi{% else %}Orqaga{% endif %}
+  </a>
+
+  <!-- ============ asosiy natija ============ -->
+  <section class="card !rounded-[28px] p-6 sm:p-8 text-center relative overflow-hidden">
+    <div class="absolute inset-x-0 top-0 h-28 {% if passed %}bg-gradient-to-b from-ok/15{% else %}bg-gradient-to-b from-sun/20{% endif %} to-transparent pointer-events-none"></div>
+    <div class="relative">
+      <div class="eyebrow">{{ title }}{% if not owner and attempt.student %} · {{ attempt.student.first_name }} {{ attempt.student.last_name }}{% endif %}</div>
+      <div class="ring xl {% if passed %}ok{% else %}sun{% endif %} mx-auto mt-4" :style="'--p:' + shown">
+        <span class="font-kid"><span x-text="shown"></span>%</span>
+      </div>
+      {% if passed %}
+        <h1 class="font-kid font-extrabold text-3xl mt-5 text-ok-dark dark:text-ok">O'tdingiz! 🎉</h1>
+        <p class="muted font-semibold mt-1">O'tish bali {{ pass_percent }}% edi — siz undan yuqori natija ko'rsatdingiz.</p>
+      {% else %}
+        <h1 class="font-kid font-extrabold text-3xl mt-5">Yana ozgina! 💪</h1>
+        <p class="muted font-semibold mt-1">O'tish uchun {{ pass_percent }}% kerak — yana <b class="text-ink">{{ missing }}</b> ta to'g'ri javob yetishmadi.</p>
+      {% endif %}
+      <div class="grid grid-cols-3 gap-3 mt-6 max-w-md mx-auto">
+        <div class="rounded-2xl bg-ok/10 p-3"><div class="font-kid font-extrabold text-2xl text-ok-dark dark:text-ok num">{{ attempt.correct }}</div><div class="text-xs font-bold muted">to'g'ri</div></div>
+        <div class="rounded-2xl bg-bad/10 p-3"><div class="font-kid font-extrabold text-2xl text-bad-dark dark:text-bad num">{{ wrong_count }}</div><div class="text-xs font-bold muted">xato</div></div>
+        <div class="rounded-2xl bg-soft p-3"><div class="font-kid font-extrabold text-2xl num">{{ mins }}:{{ secs|stringformat:"02d" }}</div><div class="text-xs font-bold muted">vaqt</div></div>
+      </div>
     </div>
-    <p class="text-xl mt-4">To'g'ri: <b>{{ attempt.correct }}/{{ attempt.total }}</b></p>
-    {% if passed %}
-      <p class="text-ok-dark font-kid font-extrabold text-2xl mt-2">✅ O'tdingiz!</p>
-    {% else %}
-      <p class="font-kid font-extrabold text-2xl mt-2">Yana ozgina! O'tish uchun 70% kerak</p>
-      <p class="text-muted">Yana <b>{{ missing }}</b> ta to'g'ri javob yetishmadi.</p>
-    {% endif %}
-    <p class="text-sm text-muted mt-1">⏱ Sarflangan vaqt: {{ mins }} daq {{ secs }} soniya</p>
-  </div>
+  </section>
 
-  {% if partial %}
-  <p class="mt-4 text-sm bg-sun/20 border border-sun rounded-xl p-3">Interaktiv savollardan <b>{{ partial.wrong }}</b> tasi to'liq to'g'ri emas (ball berilmadi), lekin kataklarning <b>{{ partial.ok }}/{{ partial.total }}</b> tasi to'g'ri joylashtirilgan edi. Tafsilot — «Xatolarni ko'rish» da.</p>
-  {% endif %}
-
-  <h2 class="font-kid font-bold text-lg mt-8 mb-2">Modullar bo'yicha</h2>
-  <div class="space-y-3 bg-card border border-line rounded-2xl p-4">
-    {% for r in breakdown %}
-    <div>
-      <div class="flex justify-between text-sm"><span>{% if r.number %}{{ r.number }}-modul{% else %}{{ r.title }}{% endif %}</span><b>{{ r.right }}/{{ r.total }} · {{ r.pct }}%</b></div>
-      <div class="h-2.5 rounded-full bg-line overflow-hidden mt-1"><div class="h-full {% if r.pct >= 70 %}bg-ok{% else %}bg-sun{% endif %}" style="width: {{ r.pct }}%"></div></div>
-    </div>
-    {% endfor %}
-  </div>
-
-  {% if weak %}
-  <div class="mt-4 rounded-2xl bg-sun/20 border border-sun p-4">
-    <div class="font-bold">Eng zaif modul: {{ weak.number }}-modul — {{ weak.title }} ({{ weak.pct }}%)</div>
-    <div class="text-sm mt-1">Shu modulni takrorlang.</div>
-    <form method="post" action="{% url 'pcep:start' weak.number %}" class="mt-2">{% csrf_token %}<input type="hidden" name="size" value="10">
-      <button class="btn-3d sm">{{ weak.number }}-modulni mashq qilish</button></form>
+  {% if partial and partial.ok %}
+  <div class="mt-4 rounded-2xl bg-sun/15 border border-sun/60 p-4 flex gap-3 text-sm">
+    <i data-lucide="puzzle" class="w-5 h-5 flex-none text-sun-dark mt-0.5"></i>
+    <p>Interaktiv savollardan <b>{{ partial.wrong }}</b> tasi to'liq to'g'ri emas (ball berilmadi), lekin kataklarning <b>{{ partial.ok }}/{{ partial.total }}</b> tasi to'g'ri joylashtirilgan edi. Tafsilot — «Javoblar va tushuntirishlar» bo'limida.</p>
   </div>
   {% endif %}
 
-  <div class="mt-6 grid gap-3">
-    <a href="{% url 'pcep:review' attempt.id %}" class="btn-3d btn-brand text-center">Xatolarni ko'rish</a>
-    {% if wrong_count %}
-    <form method="post" action="{% url 'pcep:retry' attempt.id %}">{% csrf_token %}
-      <button class="btn-3d w-full">Faqat xatolarim bo'yicha qayta yechish ({{ wrong_count }})</button></form>
+  <!-- ============ modullar kesimi ============ -->
+  <section class="card p-5 sm:p-6 mt-5">
+    <h2 class="section-title mb-4"><i data-lucide="blocks" class="w-5 h-5 text-brand"></i> Modullar bo'yicha</h2>
+    <div class="space-y-4">
+      {% for r in breakdown %}
+      <div>
+        <div class="flex justify-between gap-3 text-sm font-bold"><span>{% if r.number %}{{ r.number }}-modul <span class="muted font-semibold">· {{ r.title }}</span>{% else %}{{ r.title }}{% endif %}</span><span class="num flex-none">{{ r.right }}/{{ r.total }} · {{ r.pct }}%</span></div>
+        <div class="bar mt-1.5 {% if r.pct >= pass_percent %}ok{% else %}sun{% endif %}"><span style="width: {{ r.pct|floatformat:"0u" }}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if weak and owner %}
+  <div class="mt-4 card p-4 sm:p-5 flex flex-wrap items-center gap-4 border-sun/70">
+    <span class="icon-chip ic-sun"><i data-lucide="target"></i></span>
+    <div class="flex-1 min-w-[12rem]">
+      <div class="font-extrabold">Eng zaif modul: {{ weak.number }}-modul ({{ weak.pct }}%)</div>
+      <div class="text-sm muted font-semibold">{{ weak.title }} — shu modulni takrorlash tavsiya etiladi.</div>
+    </div>
+    <form method="post" action="{% url 'pcep:start' weak.number %}">{% csrf_token %}<input type="hidden" name="size" value="10">
+      <button class="btn-3d btn-sun sm">10 ta savol bilan mashq</button></form>
+  </div>
+  {% endif %}
+
+  <!-- ============ amallar ============ -->
+  <div class="mt-6 grid gap-3 {% if owner %}sm:grid-cols-2{% endif %}">
+    <a href="{% url 'pcep:review' attempt.id %}" class="btn-3d btn-brand"><i data-lucide="book-open-check" class="w-5 h-5"></i> Javoblar va tushuntirishlar</a>
+    {% if owner %}
+      {% if wrong_count %}
+      <form method="post" action="{% url 'pcep:retry' attempt.id %}">{% csrf_token %}
+        <button class="btn-3d btn-sun w-full"><i data-lucide="rotate-ccw" class="w-5 h-5"></i> Xatolarni qayta yechish ({{ wrong_count }})</button></form>
+      {% endif %}
+      <a href="{% url 'pcep:home' %}" class="btn-3d btn-ghost"><i data-lucide="plus" class="w-5 h-5"></i> Yangi test</a>
+      <a href="{% url 'pcep:stats' %}" class="btn-3d btn-ghost"><i data-lucide="chart-line" class="w-5 h-5"></i> Statistikam</a>
     {% endif %}
-    <a href="{% url 'pcep:home' %}" class="btn-3d btn-ok text-center">Yangi test</a>
-    <a href="{% url 'pcep:stats' %}" class="text-center text-sm underline text-muted">Statistika</a>
   </div>
 </div>
 {% endblock %}

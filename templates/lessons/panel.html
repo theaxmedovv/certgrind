@@ -1,0 +1,81 @@
+{% extends "teacher/base.html" %}
+{% block title %}Python darslari — o'quvchilar jarayoni — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">O'quvchilar</div>
+    <h1>Python darslari</h1>
+    <p>O'quvchilar qaysi darslarni tugatgani va darsdagi testlarni qanday yechgani.</p>
+  </div>
+  <a href="{% url 'lessons:index' %}" class="btn-3d btn-ghost"><i data-lucide="book-open" class="w-4 h-4"></i> Darslarni ko'rish</a>
+</div>
+
+{% if classes %}
+<div class="flex flex-wrap items-center gap-2 mb-5" aria-label="Sinf bo'yicha saralash">
+  <span class="text-sm font-semibold muted mr-1 inline-flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4"></i> Sinf:</span>
+  <a href="{% url 'lessons:panel' %}" class="chip {% if not sel_class %}on{% endif %}">Hammasi</a>
+  {% for c in classes %}<a href="?sinf={{ c.pk }}" class="chip {% if sel_class == c.pk|stringformat:'s' %}on{% endif %}">{{ c.name }}</a>{% endfor %}
+</div>
+{% endif %}
+
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6 stagger">
+  <div class="tile"><span class="icon-chip ic-brand"><i data-lucide="book-open"></i></span>
+    <div class="min-w-0"><div class="v">{{ tiles.lessons }}</div><div class="l">Dars · jami ~{{ tiles.minutes }} daqiqa</div></div></div>
+  <div class="tile"><span class="icon-chip ic-sky"><i data-lucide="users"></i></span>
+    <div class="min-w-0"><div class="v">{{ tiles.active }}</div><div class="l">Darslarni boshlagan o'quvchi</div></div></div>
+  <div class="tile"><span class="icon-chip ic-ok"><i data-lucide="circle-check"></i></span>
+    <div class="min-w-0"><div class="v">{{ tiles.completed }}</div><div class="l">Tugatilgan darslar (jami)</div></div></div>
+  <div class="tile"><span class="icon-chip ic-sun"><i data-lucide="circle-help"></i></span>
+    <div class="min-w-0"><div class="v">{% if tiles.quiz is not None %}{{ tiles.quiz }}%{% else %}—{% endif %}</div><div class="l">Darsdagi testlar o'rtachasi</div></div></div>
+</div>
+
+<div class="grid xl:grid-cols-3 gap-6 items-start">
+  <section class="card overflow-hidden xl:col-span-2 min-w-0">
+    <div class="p-5 pb-3"><h2 class="section-title"><i data-lucide="users" class="w-5 h-5 text-brand"></i> O'quvchilar</h2></div>
+    {% if table %}
+    <div class="overflow-x-auto">
+      <table class="tbl">
+        <thead><tr><th>O'quvchi</th><th>Jarayon</th><th>Test</th><th>Oxirgi ochgan darsi</th></tr></thead>
+        <tbody>
+        {% for r in table %}
+        <tr>
+          <td>
+            <a href="{% url 'student_detail' r.s.pk %}" class="flex items-center gap-3 min-w-0 group">
+              <span class="w-9 h-9 rounded-full grid place-items-center font-extrabold text-sm text-white flex-none" style="background: var(--g-brand)">{{ r.s.first_name|slice:":1"|upper }}</span>
+              <span class="min-w-0"><span class="block font-bold truncate group-hover:text-brand">{{ r.s.first_name }} {{ r.s.last_name }}</span><span class="block text-xs muted">{{ r.s.school_class.name }}</span></span>
+            </a>
+          </td>
+          <td class="min-w-[11rem]">
+            <div class="flex items-center gap-2"><div class="bar flex-1 {% if r.pct >= 100 %}ok{% endif %}"><span style="width: {{ r.pct|floatformat:"0u" }}%"></span></div><span class="num text-xs font-bold whitespace-nowrap">{{ r.done }}/{{ tiles.lessons }}</span></div>
+          </td>
+          <td>{% if r.quiz is not None %}<span class="pill {% if r.quiz >= 70 %}pill-ok{% elif r.quiz >= 40 %}pill-sun{% else %}pill-bad{% endif %} num">{{ r.quiz }}%</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="text-sm">{% if r.last %}<span class="font-semibold">{{ r.last.number }}. {{ r.last.title }}</span><span class="block text-xs muted">{{ r.seen|date:"d.m.Y H:i" }}</span>{% else %}<span class="muted">Hali boshlamagan</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if table_more %}<p class="px-5 py-3 text-xs muted font-semibold border-t border-line">Yana {{ table_more }} nafar o'quvchi bor — sinf bo'yicha saralang.</p>{% endif %}
+    {% else %}
+    <div class="empty">
+      <span class="em">📖</span>
+      <h3>{% if sel_class %}Bu sinfda faol o'quvchi yo'q{% else %}Hali hech kim darslarni boshlamagan{% endif %}</h3>
+      <p class="max-w-md mx-auto">O'quvchilar o'z kabinetidagi «Darslar» bo'limida darslarni o'qiydi, test yechadi va «Tugatdim» tugmasini bosadi. Jarayon shu yerda ko'rinadi.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card p-5 min-w-0">
+    <h2 class="section-title mb-1"><i data-lucide="list-checks" class="w-5 h-5 text-brand"></i> Darslar bo'yicha</h2>
+    <p class="text-xs muted font-semibold mb-4">{% if sel_class %}Sinfdagi {{ base }} nafar o'quvchidan nechtasi tugatgan{% else %}Darslarni boshlagan {{ base }} nafar o'quvchidan nechtasi tugatgan{% endif %}</p>
+    <div class="space-y-3">
+      {% for x in lesson_rows %}
+      <a href="{% url 'lessons:detail' x.l.slug %}" class="block group">
+        <div class="flex justify-between gap-3 text-sm"><span class="font-semibold truncate group-hover:text-brand">{{ x.l.number }}. {{ x.l.title }}</span><span class="num font-bold flex-none">{{ x.n }}</span></div>
+        <div class="bar mt-1 {% if x.pct >= 70 %}ok{% elif x.pct >= 30 %}sun{% endif %}"><span style="width: {{ x.pct|floatformat:"0u" }}%"></span></div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

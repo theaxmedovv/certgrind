@@ -1,0 +1,23 @@
+{% extends "teacher/base.html" %}
+{% block title %}Savolni o'chirish — Bilimdon{% endblock %}
+{% block content %}
+{% include "pcep/manage/_tabs.html" %}
+<a href="{% url 'pcep:manage' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold muted hover:text-brand"><i data-lucide="arrow-left" class="w-4 h-4"></i> Savollar ro'yxati</a>
+<h1 class="text-2xl font-extrabold mb-4 mt-1">Savolni o'chirish: #{{ q.pk }} ({{ q.get_bank_display }}{% if q.module %}, {{ q.module.number }}-modul{% endif %}, № {{ q.source_ref }})</h1>
+<div class="grid lg:grid-cols-2 gap-6">
+  <div class="card p-5">{% include "pcep/manage/_preview.html" with p=preview %}</div>
+  <div class="card p-5 h-fit space-y-3">
+    {% if used %}
+      <div class="rounded-2xl bg-bad/10 border border-bad p-4 text-bad-dark dark:text-bad font-semibold">Bu savol {{ used }} ta urinishda ishlatilgan, shuning uchun uni o'chirib bo'lmaydi: o'chirsak, o'quvchilarning o'tgan natijalari va sharhlari buziladi.</div>
+      <p class="text-sm muted">Savol noto'g'ri bo'lsa, uni tahrirlang. Variant va javoblar o'zgarsa ham o'tgan urinishlar saqlanib qoladi.</p>
+      <a href="{% url 'pcep:manage_edit' q.pk %}" class="btn-3d btn-brand">Tahrirlash</a>
+    {% else %}
+      <p class="font-semibold">Bu savol hech bir urinishda ishlatilmagan. O'chirilsa, qaytarib bo'lmaydi.</p>
+      <form method="post" class="flex gap-2">{% csrf_token %}
+        <button class="btn-3d btn-bad">Ha, o'chirish</button>
+        <a href="{% url 'pcep:manage' %}" class="btn-3d btn-ghost">Bekor qilish</a>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

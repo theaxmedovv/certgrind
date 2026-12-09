@@ -1,24 +1,63 @@
 {% extends "base.html" %}
-{# O'quvchi sahifalari uchun umumiy ramka (yorug' mavzu) #}
+{% load ui %}
+{# O'quvchi kabineti ramkasi: yuqori menyu (kompyuter), pastki tablar (telefon). Bosh sahifa, Darslar, Mashq, PCEP, Statistika, Profil — hammasi shu ramkada. #}
 {% block body_class %}bg-surface text-ink kid{% endblock %}
 {% block body %}
-<header class="bg-card border-b border-line sticky top-0 z-20">
-  <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
-    <a href="{% url 'home' %}" class="font-kid font-extrabold text-xl text-brand flex items-center gap-1">🧠 Bilimdon</a>
-    <nav class="hidden sm:flex items-center gap-1 text-sm font-bold ml-3">
-      {% with n=request.resolver_match.url_name %}
-      <a href="{% url 'practice' %}" class="px-3 py-1.5 rounded-xl hover:bg-brand/10 {% if n == 'practice' %}bg-brand/10 text-brand{% endif %}">📝 Mashq</a>
-      <a href="{% url 'pcep:home' %}" class="px-3 py-1.5 rounded-xl hover:bg-brand/10">🐍 PCEP</a>
-      <a href="{% url 'student_stats' %}" class="px-3 py-1.5 rounded-xl hover:bg-brand/10 {% if n == 'student_stats' %}bg-brand/10 text-brand{% endif %}">📊 Statistikam</a>
-      {% endwith %}
-    </nav>
-    <a href="{% url 'student_profile' %}" class="ml-auto flex items-center gap-2 pl-1 pr-3 py-1 rounded-full hover:bg-brand/10">
-      {% include "students/_icon.html" with color=student.color cls="w-8 h-8" %}
-      <span class="text-sm font-bold hidden sm:inline">{{ student.first_name }}</span>
+<header class="s-header">
+  <div class="max-w-6xl mx-auto px-4 h-16 flex items-center gap-3">
+    <a href="{% url 'home' %}" class="flex items-center gap-2.5 flex-none" aria-label="Bilimdon — bosh sahifa">
+      {% include "partials/logo.html" with cls="!w-9 !h-9 !rounded-xl" %}
+      <span class="brand-word text-[1.45rem] text-ink">Bilimdon</span>
     </a>
+    {% if student %}
+    <nav class="hidden md:flex items-center gap-1 ml-4" aria-label="Asosiy menyu">
+      <a href="{% url 'home' %}" class="s-link {% active 'home' %}"><i data-lucide="house"></i>Bosh sahifa</a>
+      <a href="{% url 'lessons:index' %}" class="s-link {% active 'lessons:*' %}"><i data-lucide="book-open"></i>Darslar</a>
+      <a href="{% url 'practice' %}" class="s-link {% active 'practice*' %}"><i data-lucide="notebook-pen"></i>Mashq</a>
+      <a href="{% url 'pcep:home' %}" class="s-link {% active 'pcep:*' %}"><i data-lucide="code-xml"></i>PCEP</a>
+      <a href="{% url 'student_stats' %}" class="s-link {% active 'student_stats' %}"><i data-lucide="chart-no-axes-column"></i>Statistikam</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-1" x-data="{ open: false, dark: Theme.isDark() }">
+      <button @click="Theme.toggle(); dark=Theme.isDark()" class="p-2 rounded-xl hover:bg-soft" :aria-label="dark ? 'Kunduzgi rejim' : 'Tungi rejim'">
+        <span x-show="!dark"><i data-lucide="moon" class="w-5 h-5"></i></span><span x-show="dark" x-cloak><i data-lucide="sun" class="w-5 h-5"></i></span>
+      </button>
+      <div class="relative">
+        <button @click="open=!open" @click.outside="open=false" class="flex items-center gap-2 pl-1 pr-1 sm:pr-3 py-1 rounded-full hover:bg-soft" aria-haspopup="menu" :aria-expanded="open">
+          {% include "students/_icon.html" with color=student.color cls="w-9 h-9 ring-2 ring-white dark:ring-transparent shadow" %}
+          <span class="hidden sm:block text-left leading-tight">
+            <span class="block text-sm font-extrabold">{{ student.first_name }}</span>
+            <span class="block text-[11px] font-bold muted">{{ student.school_class.name }} sinf</span>
+          </span>
+        </button>
+        <div x-show="open" x-cloak x-transition.origin.top.right class="menu" role="menu">
+          <div class="px-3 py-2"><div class="font-extrabold truncate">{{ student.first_name }} {{ student.last_name }}</div><div class="text-xs muted font-bold">{{ student.school_class.name }} sinf</div></div>
+          <hr>
+          <a href="{% url 'student_profile' %}" role="menuitem"><i data-lucide="circle-user-round" class="w-4 h-4"></i> Profilim</a>
+          <a href="{% url 'student_stats' %}" role="menuitem"><i data-lucide="chart-no-axes-column" class="w-4 h-4"></i> Statistikam</a>
+          <hr>
+          <form method="post" action="{% url 'student_logout' %}">{% csrf_token %}<button class="danger" role="menuitem"><i data-lucide="log-out" class="w-4 h-4"></i> Chiqish</button></form>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <a href="{% url 'student_login' %}" class="ml-auto btn-3d btn-brand sm">Kirish</a>
+    {% endif %}
   </div>
 </header>
-<main class="max-w-5xl mx-auto p-4 sm:p-6 page-in">
+
+<main class="max-w-6xl mx-auto px-4 pt-6 sm:pt-8 {% if student %}pb-28 md:pb-12{% else %}pb-12{% endif %} page-in">
+  {% include "partials/messages.html" %}
   {% block content %}{% endblock %}
 </main>
+
+{% if student %}
+<nav class="s-tabbar md:hidden" aria-label="Pastki menyu">
+  <a href="{% url 'home' %}" class="s-tab {% active 'home' %}"><span class="s-tab-ic"><i data-lucide="house"></i></span>Bosh</a>
+  <a href="{% url 'lessons:index' %}" class="s-tab {% active 'lessons:*' %}"><span class="s-tab-ic"><i data-lucide="book-open"></i></span>Darslar</a>
+  <a href="{% url 'practice' %}" class="s-tab {% active 'practice*' %}"><span class="s-tab-ic"><i data-lucide="notebook-pen"></i></span>Mashq</a>
+  <a href="{% url 'pcep:home' %}" class="s-tab {% active 'pcep:*' %}"><span class="s-tab-ic"><i data-lucide="code-xml"></i></span>PCEP</a>
+  <a href="{% url 'student_stats' %}" class="s-tab {% active 'student_stats' %}"><span class="s-tab-ic"><i data-lucide="chart-no-axes-column"></i></span>Statistika</a>
+  <a href="{% url 'student_profile' %}" class="s-tab {% active 'student_profile' %}"><span class="s-tab-ic"><i data-lucide="circle-user-round"></i></span>Profil</a>
+</nav>
+{% endif %}
 {% endblock %}

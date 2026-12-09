@@ -45,11 +45,26 @@ def home(request):
         .select_related("room")
         .first()
     )
+    from lessons.views import summary_for as lessons_summary
+    from pcep import services as pcep_services
+    from pcep.models import PcepAttempt
+    from rooms.views import greeting
+
+    rows = analytics.history(student)
+    pcep_mine = PcepAttempt.objects.filter(student=student)
+    hello, emoji = greeting()
     return render(request, "student/home.html", {
         "student": student,
         "open_room": open_room,
         "live": live,
         "practice_enabled": practice.practice_enabled(student.school_class),
+        "greeting": hello, "greeting_emoji": emoji,
+        "summary": analytics.summary(rows),
+        "recent": rows[:4],
+        "pcep": {"ready": pcep_services.readiness(pcep_mine),
+                 "done": pcep_mine.filter(finished_at__isnull=False).count(),
+                 "pass_percent": pcep_services.PASS_PERCENT},
+        "lessons": lessons_summary(student),
     })
 
 

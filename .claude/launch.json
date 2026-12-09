@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bilimdon-preview",
+      "runtimeExecutable": "D:/python/test-o'yin/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "manage.py",
+        "runserver",
+        "127.0.0.1:8765",
+        "--settings=preview_settings",
+        "--pythonpath=C:/Users/clash/AppData/Local/Temp/claude/s/568617568679/scratchpad"
+      ],
+      "port": 8765
+    }
+  ]
+}

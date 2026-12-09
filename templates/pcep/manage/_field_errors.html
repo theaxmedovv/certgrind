@@ -1,0 +1,3 @@
+{# Alpine: errs / warns — {maydon_kaliti: [xabarlar]}. Kontekst: k = maydon kaliti #}
+<template x-for="m in (errs['{{ k }}'] || [])" :key="m"><p class="text-xs font-semibold text-bad-dark dark:text-bad mt-1" x-text="m"></p></template>
+<template x-for="m in (warns['{{ k }}'] || [])" :key="m"><p class="text-xs text-amber-700 dark:text-sun mt-1" x-text="'⚠ ' + m"></p></template>

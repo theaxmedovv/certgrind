@@ -140,8 +140,13 @@ def grade_answer(ans):
     if q.question_type in PcepQuestion.INTERACTIVE:
         return interactive_correct(q, ans.response or {})
     correct = set(ans.question.options.filter(is_correct=True).values_list("id", flat=True))
-    chosen = set(ans.selected_option_ids or [])
-    return bool(chosen) and chosen == correct
+    return choice_is_correct(correct, ans.selected_option_ids)
+
+
+def choice_is_correct(correct_ids, chosen_ids):
+    """single/multiple: tanlangan to'plam to'g'ri javoblar to'plamiga AYNAN teng bo'lsa to'g'ri. Qisman ball yo'q."""
+    chosen = set(chosen_ids or [])
+    return bool(chosen) and chosen == set(correct_ids)
 
 
 def finish_attempt(attempt):
@@ -254,8 +259,8 @@ def shuffle_ids(q):
     random.shuffle(ids)
     if q.question_type == PcepQuestion.ORDER and ids == q.interaction["answer"] and len(ids) > 1:
         ids.reverse()  # boshlang'ich holat to'g'ri javob bo'lib qolmasin
-    return ids
 
+    return ids
 
 def expected_slots(q):
     ix = q.interaction
@@ -301,6 +306,8 @@ def sanitize_response(q, raw):
     ix, t = q.interaction, q.question_type
     if not isinstance(raw, dict):
         return None
+    if not raw:
+        return {}      # javobsiz savolni belgilash (flag) brauzerdan bo'sh javob yuboradi: bu xato emas
     if t == PcepQuestion.ORDER:
         order = raw.get("order")
         ids = [i["id"] for i in ix["items"]]

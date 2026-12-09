@@ -14,7 +14,7 @@
     <h2 class="font-kid font-extrabold text-xl mb-2">Mavzular bo'yicha</h2>
     {% for t in topics %}
     <div class="py-1.5"><div class="flex justify-between text-sm font-bold"><span>{{ t.topic }}</span><span>{{ t.correct }}/{{ t.total }} · {{ t.percent }}%</span></div>
-      <div class="h-3 rounded-full bg-line overflow-hidden mt-1"><div class="h-full rounded-full {% if t.percent >= 80 %}bg-ok{% elif t.percent >= 60 %}bg-sun{% else %}bg-bad{% endif %}" style="width:{{ t.percent }}%"></div></div></div>
+      <div class="h-3 rounded-full bg-line overflow-hidden mt-1"><div class="h-full rounded-full {% if t.percent >= 80 %}bg-ok{% elif t.percent >= 60 %}bg-sun{% else %}bg-bad{% endif %}" style="width:{{ t.percent|floatformat:"0u" }}%"></div></div></div>
     {% endfor %}
   </div>
 

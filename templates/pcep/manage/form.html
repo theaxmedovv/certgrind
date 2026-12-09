@@ -1,0 +1,273 @@
+{% extends "teacher/base.html" %}
+{% block title %}{% if existing %}Savolni tahrirlash{% else %}Yangi savol{% endif %} — Bilimdon{% endblock %}
+{% block head %}{% include "pcep/_question_styles.html" %}{% endblock %}
+{% block content %}
+{{ initial|json_script:"form-init" }}
+{% include "pcep/manage/_tabs.html" %}
+<div x-data="questionForm()" x-init="init()" x-cloak>
+  <div class="flex items-center gap-4 text-sm"><a href="{% url 'pcep:manage' %}" class="inline-flex items-center gap-1.5 font-semibold muted hover:text-brand"><i data-lucide="arrow-left" class="w-4 h-4"></i> Savollar ro'yxati</a>
+    <span class="ml-auto flex gap-4"><a href="{% url 'pcep:manage_help' %}" class="text-brand hover:underline">Yordam</a><a href="{% url 'pcep:manage_template' %}" class="text-brand hover:underline">Excel shablon (ko'plab qo'shish uchun)</a></span></div>
+  <h1 class="text-2xl font-extrabold mb-1 mt-1">{{ card.icon }} {% if existing %}Tahrirlash: #{{ existing.pk }}{% else %}Yangi savol{% endif %} <span class="text-base font-bold muted">· {{ card.title }}</span></h1>
+  <p class="muted text-sm mb-4">{{ card.what }} Chapda to'ldiring, o'ngda o'quvchi ko'radigan ko'rinish yangilanib turadi.</p>
+
+  {% if existing and used %}<div class="rounded-2xl bg-sun/20 border border-sun p-3 mb-4 text-sm font-semibold">Bu savol {{ used }} ta urinishda ishlatilgan. Tahrirlash mumkin (o'tgan natijalar saqlanadi), lekin o'chirib bo'lmaydi.</div>{% endif %}
+
+  <div class="grid xl:grid-cols-2 gap-6 items-start">
+    <!-- ================= forma ================= -->
+    <form method="post" class="space-y-4 min-w-0" @submit="submitting = true">
+      {% csrf_token %}
+      <template x-if="(errs[''] || []).length">
+        <div class="rounded-2xl bg-bad/10 border border-bad p-3 text-sm font-semibold text-bad-dark dark:text-bad space-y-1">
+          <template x-for="m in errs['']" :key="m"><div x-text="m"></div></template>
+          <a x-show="dup" :href="dup && dup.url" class="underline">Mavjud savolni ochish (#<span x-text="dup && dup.id"></span>)</a>
+        </div>
+      </template>
+
+      <section class="card p-4 space-y-3">
+        <h2 class="font-extrabold text-sm uppercase muted">Joylashuvi</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+          <label class="block"><span class="font-semibold">Bank</span>
+            <select name="bank" x-model="f.bank" class="input mt-1"><option value="module">Modul testi</option><option value="practice">Practice Test</option><option value="final">Final Practice Test</option></select>
+            {% include "pcep/manage/_field_errors.html" with k="bank" %}</label>
+          <label class="block"><span class="font-semibold">Modul</span>
+            <select name="module" x-model="f.module" class="input mt-1"><option value="">—</option>{% for n in "1234" %}<option value="{{ n }}">{{ n }}-modul</option>{% endfor %}</select>
+            {% include "pcep/manage/_field_errors.html" with k="module" %}</label>
+          <label class="block col-span-2"><span class="font-semibold">Bo'lim <span class="text-bad">*</span></span>
+            <select name="section" x-model="f.section" @change="if (f.section) f.module = f.section.split('.')[0]" class="input mt-1"><option value="">— tanlang —</option>{% for k, label in sections %}<option value="{{ k }}">{{ k }} · {{ label }}</option>{% endfor %}</select>
+            {% include "pcep/manage/_field_errors.html" with k="section" %}</label>
+          <label class="block"><span class="font-semibold">№</span>
+            <input name="num" type="number" min="1" x-model="f.num" placeholder="avtomatik" class="input mt-1">
+            <span class="text-xs muted" x-show="!f.num && info.num_auto && info.num">Beriladi: <b x-text="info.num"></b></span>
+            {% include "pcep/manage/_field_errors.html" with k="num" %}</label>
+        </div>
+      </section>
+
+      <section class="card p-4 space-y-3">
+        <h2 class="font-extrabold text-sm uppercase muted">Savol</h2>
+        <label class="block text-sm"><span class="font-semibold">Savol matni <span class="text-bad">*</span></span>
+          <textarea name="text" x-model="f.text" rows="3" class="input mt-1"></textarea>
+          {% include "pcep/manage/_field_errors.html" with k="text" %}</label>
+        <label class="block text-sm"><span class="font-semibold">Kod <span class="muted font-normal">(ixtiyoriy; savol ostida ko'rsatiladi)</span></span>
+          <textarea name="code" x-model="f.code" rows="4" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+          {% include "pcep/manage/_field_errors.html" with k="code" %}</label>
+      </section>
+
+      <section class="card p-4 space-y-3">
+        <h2 class="font-extrabold text-sm uppercase muted">Javoblar</h2>
+        {% if is_choice %}
+          <p class="text-xs muted">Kamida 2 ta variant yozing. To'g'ri javob(lar)ni belgilang{% if t == "single" %} (aynan bitta){% else %} (kamida 2 ta){% endif %}. Variantlar o'quvchiga aralashtirib ko'rsatiladi.</p>
+          <input type="hidden" name="correct" :value="f.correct">
+          {% for L in letters %}
+          <div class="flex gap-2 items-start">
+            <label class="flex items-center gap-1 pt-2 w-14 flex-none text-sm font-bold cursor-pointer" title="To'g'ri javob">
+              <input type="{% if t == 'single' %}radio{% else %}checkbox{% endif %}" :checked="isCorrect('{{ L }}')" @change="toggleCorrect('{{ L }}')"> {{ L }}</label>
+            <div class="flex-1 min-w-0"><textarea name="option_{{ L|lower }}" x-model="f.option_{{ L|lower }}" rows="1" spellcheck="false" class="input font-mono text-xs" placeholder="Variant {{ L }}"></textarea>
+              {% with k="option_"|add:L|lower %}{% include "pcep/manage/_field_errors.html" %}{% endwith %}</div>
+          </div>
+          {% endfor %}
+          {% include "pcep/manage/_field_errors.html" with k="correct" %}
+        {% else %}
+          {% if t == "order" %}
+            <label class="block text-sm"><span class="font-semibold">Elementlar (TO'G'RI tartibda) <span class="text-bad">*</span></span>
+              <textarea name="blocks" x-model="f.blocks" rows="5" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+              <span class="text-xs muted">{{ help.blocks }}</span>{% include "pcep/manage/_field_errors.html" with k="blocks" %}</label>
+            <div class="grid grid-cols-2 gap-3 text-sm">
+              <label class="block"><span class="font-semibold">Yuqori yorliq</span><input name="top_label" x-model="f.top_label" placeholder="Eng yuqori" class="input mt-1"></label>
+              <label class="block"><span class="font-semibold">Pastki yorliq</span><input name="bottom_label" x-model="f.bottom_label" placeholder="Eng past" class="input mt-1"></label>
+            </div>
+          {% else %}
+            <label class="block text-sm"><span class="font-semibold">{% if t == "categorize" %}Elementlar{% else %}Bloklar{% endif %} <span class="text-bad">*</span></span>
+              <textarea name="blocks" x-model="f.blocks" rows="5" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+              <span class="text-xs muted">{{ help.blocks }}</span>{% include "pcep/manage/_field_errors.html" with k="blocks" %}</label>
+            {% if t == "code_gap" %}
+              <label class="block text-sm"><span class="font-semibold">Kod shabloni <span class="text-bad">*</span></span>
+                <textarea name="template" x-model="f.template" rows="6" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+                <span class="text-xs muted">{{ help.template }}</span>{% include "pcep/manage/_field_errors.html" with k="template" %}</label>
+            {% else %}
+              <label class="block text-sm"><span class="font-semibold">{% if t == "categorize" %}Toifalar{% else %}Katakchalar{% endif %} <span class="text-bad">*</span></span>
+                <textarea name="targets" x-model="f.targets" rows="3" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+                <span class="text-xs muted">{{ help.targets }}</span>{% include "pcep/manage/_field_errors.html" with k="targets" %}</label>
+            {% endif %}
+            <label class="block text-sm"><span class="font-semibold">Javob <span class="text-bad">*</span></span>
+              <textarea name="answer" x-model="f.answer" rows="4" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+              <span class="text-xs muted">{{ help.answer }}</span>{% include "pcep/manage/_field_errors.html" with k="answer" %}</label>
+            {% if t == "categorize" %}
+              <label class="block text-sm"><span class="font-semibold">Oldindan joylangan <span class="muted font-normal">(ixtiyoriy)</span></span>
+                <textarea name="prefilled" x-model="f.prefilled" rows="2" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+                <span class="text-xs muted">{{ help.prefilled }}</span>{% include "pcep/manage/_field_errors.html" with k="prefilled" %}</label>
+            {% endif %}
+            {% if t == "match" or t == "categorize" %}
+              <label class="block text-sm"><span class="font-semibold">Kod shriftida</span>
+                <select name="mono" x-model="f.mono" class="input mt-1"><option value="">Avtomatik (ha)</option><option value="ha">ha</option><option value="yo'q">yo'q</option></select>
+                {% include "pcep/manage/_field_errors.html" with k="mono" %}</label>
+            {% endif %}
+            {% if t == "code_gap" %}
+              <div class="grid sm:grid-cols-2 gap-3 text-sm">
+                <label class="block"><span class="font-semibold">To'g'ri kod <span class="muted font-normal">(ixtiyoriy)</span></span>
+                  <textarea name="solution" x-model="f.solution" rows="4" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+                  <span class="text-xs muted">{{ help.solution }}</span>{% include "pcep/manage/_field_errors.html" with k="solution" %}</label>
+                <label class="block"><span class="font-semibold">Kutiladigan natija <span class="muted font-normal">(ixtiyoriy)</span></span>
+                  <textarea name="expected" x-model="f.expected" rows="4" spellcheck="false" class="input mt-1 font-mono text-xs"></textarea>
+                  <span class="text-xs muted">{{ help.expected }}</span>{% include "pcep/manage/_field_errors.html" with k="expected" %}</label>
+              </div>
+            {% endif %}
+          {% endif %}
+          <details class="text-sm" :open="!!f.ix_json"><summary class="cursor-pointer font-semibold muted">Ilg'or: Interaktiv JSON</summary>
+            <textarea name="ix_json" x-model="f.ix_json" rows="5" spellcheck="false" class="input mt-2 font-mono text-xs"></textarea>
+            <span class="text-xs muted">To'ldirilsa, yuqoridagi turga xos maydonlar e'tiborga olinmaydi. Odatda kerak emas.</span>
+            {% include "pcep/manage/_field_errors.html" with k="ix_json" %}
+          </details>
+        {% endif %}
+      </section>
+
+      <section class="card p-4 space-y-3">
+        <h2 class="font-extrabold text-sm uppercase muted">O'zbekcha tushuntirish <span class="font-normal normal-case">(o'quvchi sharhida ko'rinadi)</span></h2>
+        <label class="block text-sm"><span class="font-semibold">Javob</span><textarea name="uz_javob" x-model="f.uz_javob" rows="2" class="input mt-1"></textarea></label>
+        <label class="block text-sm"><span class="font-semibold">Nega shunday</span><textarea name="uz_nega" x-model="f.uz_nega" rows="3" class="input mt-1"></textarea></label>
+        <label class="block text-sm"><span class="font-semibold">Nega boshqalari xato</span><textarea name="uz_xato" x-model="f.uz_xato" rows="3" class="input mt-1"></textarea></label>
+        <label class="block text-sm"><span class="font-semibold">Eslab qoling</span><textarea name="uz_eslab" x-model="f.uz_eslab" rows="2" class="input mt-1"></textarea></label>
+      </section>
+
+      <details class="card p-4 text-sm" :open="!!(f.explanation_en || f.source_file || f.note || f.needs_review || f.verified)">
+        <summary class="cursor-pointer font-extrabold text-sm uppercase muted">Qo'shimcha</summary>
+        <div class="space-y-3 mt-3">
+          <label class="block"><span class="font-semibold">Asl izoh (EN)</span><textarea name="explanation_en" x-model="f.explanation_en" rows="3" class="input mt-1"></textarea></label>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="block"><span class="font-semibold">Manba fayli</span><input name="source_file" x-model="f.source_file" class="input mt-1"></label>
+            <label class="block"><span class="font-semibold">Izoh (ichki)</span><input name="note" x-model="f.note" class="input mt-1"></label>
+          </div>
+          <div class="flex flex-wrap gap-5">
+            <label class="flex items-center gap-2"><input type="checkbox" name="needs_review" value="ha" x-model="f.needs_review"> Tekshirish kerak</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="verified" value="ha" x-model="f.verified"> Tekshirilgan{% if t == "code_gap" %} <span class="muted">(kutiladigan natija mos kelsa o'zi belgilanadi)</span>{% endif %}</label>
+          </div>
+        </div>
+      </details>
+
+      <div class="flex flex-wrap gap-2 sticky bottom-0 py-3 bg-surface/90 backdrop-blur">
+        <button name="then" value="save" class="btn-3d btn-brand" :class="submitting && 'opacity-60 pointer-events-none'">Saqlash</button>
+        {% if not existing %}<button name="then" value="again" class="btn-3d btn-ok" :class="submitting && 'opacity-60 pointer-events-none'">Saqlab, yana qo'shish</button>{% endif %}
+        <a href="{% url 'pcep:manage' %}" class="btn-3d btn-ghost">Bekor qilish</a>
+        {% if existing %}<a href="{% url 'pcep:manage_delete' existing.pk %}" class="btn-3d btn-ghost ml-auto text-bad-dark dark:text-bad">O'chirish</a>{% endif %}
+      </div>
+    </form>
+
+    <!-- ================= jonli ko'rinish ================= -->
+    <aside id="live" class="xl:sticky xl:top-20 space-y-3 min-w-0">
+      <div class="flex items-center gap-2">
+        <h2 class="font-extrabold">Jonli ko'rinish</h2>
+        <span class="text-xs muted">o'quvchi shunday ko'radi</span>
+        <span class="ml-auto text-xs muted" x-show="loading">yangilanmoqda…</span>
+      </div>
+
+      <div x-show="dirty" class="rounded-2xl border p-3 text-sm" :class="valid ? 'bg-ok/10 border-ok text-ok-dark dark:text-ok' : 'bg-bad/10 border-bad text-bad-dark dark:text-bad'">
+        <div class="font-bold" x-text="valid ? '✓ Saqlashga tayyor' : '✗ Tuzatish kerak: ' + errorCount + ' ta xato'"></div>
+        <div x-show="!valid" class="text-xs mt-1">Xatolar tegishli maydon ostida ko'rsatilgan.</div>
+        <div x-show="info.dup" class="text-xs mt-1"><a :href="info.dup && info.dup.url" class="underline font-semibold">Mavjud shunday savol: #<span x-text="info.dup && info.dup.id"></span></a></div>
+      </div>
+
+      <template x-if="cur">
+        <div class="bg-card border border-line rounded-3xl p-4 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-brand/10 text-brand-dark" x-text="cur.module ? cur.module + '-modul' : 'PCEP'"></span>
+          </div>
+          {% include "pcep/_question_body.html" %}
+        </div>
+      </template>
+      <div x-show="!cur" class="card p-6 text-center muted text-sm">Savol matni va javoblarni to'ldirsangiz, bu yerda o'quvchi ko'radigan savol paydo bo'ladi.</div>
+
+      <div x-show="cur" class="card p-4 space-y-3">
+        <button type="button" class="btn-3d btn-brand sm" :disabled="checking" @click="check()">Sinab ko'rish</button>
+        <span class="text-xs muted ml-2">Savolni o'zingiz yechib ko'ring: haqiqiy baholash ishlatiladi.</span>
+        <template x-if="result">
+          <div class="space-y-2">
+            <div class="rounded-xl p-3 font-bold" :class="!result.answered ? 'bg-line/50' : (result.correct ? 'bg-ok/15 text-ok-dark dark:text-ok' : 'bg-bad/10 text-bad-dark dark:text-bad')"
+                 x-text="!result.answered ? 'Avval javob bering' : (result.correct ? '✓ To\'g\'ri' : '✗ Noto\'g\'ri' + (result.partial ? ' (' + result.partial.ok + '/' + result.partial.total + ' joyi to\'g\'ri)' : ''))"></div>
+            <div x-show="result.answered" x-html="result.key_html"></div>
+          </div>
+        </template>
+        <div x-show="checkError" class="text-xs font-semibold text-bad-dark dark:text-bad" x-text="checkError"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+{% include "pcep/_question_core.html" %}
+<script>
+function questionForm() {
+  const D = JSON.parse(document.getElementById('form-init').textContent);
+  const csrf = '{{ csrf_token }}';
+  const LETTERS = 'ABCDEF';
+  const ALL = ['bank', 'module', 'num', 'section', 'text', 'code', 'option_a', 'option_b', 'option_c', 'option_d', 'option_e', 'option_f', 'correct',
+               'blocks', 'targets', 'answer', 'template', 'prefilled', 'solution', 'expected', 'top_label', 'bottom_label', 'mono', 'ix_json',
+               'explanation_en', 'source_file', 'note', 'uz_javob', 'uz_nega', 'uz_xato', 'uz_eslab'];
+  const sig = it => it ? JSON.stringify({ ...it, response: null, blocks: it.blocks && it.blocks.map(b => b.id + ':' + b.text).sort(),
+                                          options: it.options && it.options.map(o => o.text).sort() }) : '';
+  return {
+    ...pcepQuestionCore(),
+    f: {}, errs: D.errors || {}, warns: D.warnings || {}, dup: D.dup, item: null, itemSig: '', valid: false, dirty: false,
+    info: {}, loading: false, submitting: false, timer: null, seq: 0, result: null, checking: false, checkError: '',
+    get cur() { return this.item; },
+    get errorCount() { return Object.values(this.errs).reduce((n, a) => n + a.length, 0); },
+    init() {
+      const f = { ...D.fields };
+      for (const k of ALL) if (!(k in f)) f[k] = '';
+      for (const k of ['needs_review', 'verified']) f[k] = !!f[k];
+      f.module = f.module === '' || f.module == null ? '' : String(f.module);
+      f.num = f.num == null ? '' : String(f.num);
+      f.mono = f.mono || '';
+      this.f = f;
+      this.dirty = Object.keys(this.errs).length > 0;
+      this.valid = false;
+      this.$nextTick(() => {
+        this.$watch('f', () => { this.dirty = true; this.schedule(); });
+        this.refresh();
+      });
+    },
+    body() { return { fields: { ...this.f, type: D.type }, editing: D.editing }; },
+    schedule() { clearTimeout(this.timer); this.timer = setTimeout(() => this.refresh(), 500); },
+    async post(url, extra) {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify({ ...this.body(), ...extra }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    },
+    async refresh() {
+      const my = ++this.seq; this.loading = true;
+      try {
+        const j = await this.post(D.preview_url, {});
+        if (my !== this.seq) return;
+        if (this.dirty) { this.errs = j.errors; this.warns = j.warnings; }
+        this.valid = j.valid; this.info = j; this.dup = j.dup;
+        const s = sig(j.item);
+        if (s !== this.itemSig) {          // savol mazmuni o'zgargandagina qayta quramiz (aralashtirish va javoblar saqlansin)
+          this.itemSig = s; this.item = j.item; this.resp = {}; this.answers = {}; this.sel = null; this.result = null;
+        }
+      } catch (e) { /* tarmoq xatosi: eski ko'rinish qoladi */ }
+      finally { if (my === this.seq) this.loading = false; }
+    },
+    save() { this.result = null; },                 // yadro (pcepQuestionCore) javob o'zgarganda chaqiradi
+    async check() {
+      this.checking = true; this.checkError = '';
+      try {
+        const q = this.item;
+        const extra = this.isInter(q) ? { response: this.resp[q.id] || {} } : { selected: this.answers[q.id] || [] };
+        const j = await this.post(D.preview_url + 'check/', extra);
+        if (!j.ok) { this.checkError = 'Avval savoldagi xatolarni tuzating.'; this.result = null; }
+        else this.result = j;
+      } catch (e) { this.checkError = 'Tekshirib bo\'lmadi (tarmoq xatosi).'; }
+      finally { this.checking = false; }
+    },
+    /* variantlar: to'g'ri harflar "A, C" ko'rinishida saqlanadi */
+    letters() { return (this.f.correct || '').toUpperCase().split(/[^A-F]+/).filter(Boolean); },
+    isCorrect(L) { return this.letters().includes(L); },
+    toggleCorrect(L) {
+      const single = D.type === 'single';
+      let cur = this.letters();
+      cur = single ? [L] : (cur.includes(L) ? cur.filter(x => x !== L) : [...cur, L]);
+      this.f.correct = [...LETTERS].filter(x => cur.includes(x)).join(', ');
+    },
+  };
+}
+</script>
+{% endblock %}

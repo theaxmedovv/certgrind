@@ -1,0 +1,165 @@
+{% extends "teacher/base.html" %}
+{% block title %}PCEP — umumiy ko'rinish — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head !mb-3">
+  <div>
+    <div class="eyebrow">PCEP-30-02 · Python sertifikati</div>
+    <h1>PCEP bo'limi</h1>
+    <p>O'quvchilarning imtihonga tayyorgarligi, modullar bo'yicha natijalar va savollar banki — bir joyda.</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'pcep:manage_new_choose' %}" class="btn-3d btn-ghost"><i data-lucide="plus" class="w-4 h-4"></i> Yangi savol</a>
+    <a href="{% url 'pcep:manage_import' %}" class="btn-3d btn-brand"><i data-lucide="upload" class="w-4 h-4"></i> Excel'dan yuklash</a>
+  </div>
+</div>
+{% include "pcep/manage/_tabs.html" %}
+
+{% if classes %}
+<div class="flex flex-wrap items-center gap-2 mb-5" aria-label="Sinf bo'yicha saralash">
+  <span class="text-sm font-semibold muted mr-1 inline-flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4"></i> Sinf:</span>
+  <a href="{% url 'pcep:panel' %}" class="chip {% if not sel_class %}on{% endif %}">Hammasi</a>
+  {% for c in classes %}<a href="?sinf={{ c.pk }}" class="chip {% if sel_class == c.pk|stringformat:'s' %}on{% endif %}">{{ c.name }}</a>{% endfor %}
+</div>
+{% endif %}
+
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6 stagger">
+  <div class="tile"><span class="icon-chip ic-brand"><i data-lucide="users"></i></span>
+    <div class="min-w-0"><div class="v">{{ tiles.students }}</div><div class="l">Test yechgan o'quvchi · {{ tiles.attempts }} urinish</div></div></div>
+  <div class="tile"><span class="icon-chip ic-sky"><i data-lucide="percent"></i></span>
+    <div class="min-w-0"><div class="v">{% if tiles.students %}{{ tiles.avg }}%{% else %}—{% endif %}</div><div class="l">O'rtacha (oxirgi natija)</div></div></div>
+  <div class="tile"><span class="icon-chip ic-ok"><i data-lucide="badge-check"></i></span>
+    <div class="min-w-0"><div class="v">{% if tiles.attempts %}{{ tiles.pass_rate }}%{% else %}—{% endif %}</div><div class="l">Urinishlarning {{ pass_percent }}% dan o'tgani</div></div></div>
+  <div class="tile"><span class="icon-chip ic-sun"><i data-lucide="graduation-cap"></i></span>
+    <div class="min-w-0"><div class="v">{{ tiles.ready }}{% if tiles.students %}<span class="text-base muted font-bold"> / {{ tiles.students }}</span>{% endif %}</div><div class="l">Imtihonga tayyor</div></div></div>
+</div>
+
+<div class="grid xl:grid-cols-3 gap-6 items-start">
+  <div class="xl:col-span-2 space-y-6 min-w-0">
+    <!-- ============ o'quvchilar ============ -->
+    <section class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 p-5 pb-3">
+        <h2 class="section-title"><i data-lucide="users" class="w-5 h-5 text-brand"></i> O'quvchilar natijalari</h2>
+        <span class="text-xs muted font-semibold">Tayyorlik — oxirgi 3 ta aralash test / imtihon o'rtachasi; {{ pass_percent }}% dan yuqori bo'lsa «tayyor»</span>
+      </div>
+      {% if table %}
+      <div class="overflow-x-auto">
+        <table class="tbl">
+          <thead><tr><th>O'quvchi</th><th class="text-right">Urinish</th><th>Oxirgi</th><th>Eng yaxshi</th><th>Tayyorlik</th><th>Oxirgi faollik</th></tr></thead>
+          <tbody>
+          {% for r in table %}
+          <tr>
+            <td>
+              <a href="{% url 'student_detail' r.s.pk %}" class="flex items-center gap-3 min-w-0 group">
+                <span class="w-9 h-9 rounded-full grid place-items-center font-extrabold text-sm text-white flex-none" style="background: var(--g-brand)">{{ r.s.first_name|slice:":1"|upper }}</span>
+                <span class="min-w-0"><span class="block font-bold truncate group-hover:text-brand">{{ r.s.first_name }} {{ r.s.last_name }}</span><span class="block text-xs muted">{{ r.s.school_class.name }}</span></span>
+              </a>
+            </td>
+            <td class="text-right num font-bold">{{ r.n }}</td>
+            <td><span class="pill {% if r.last >= pass_percent %}pill-ok{% else %}pill-bad{% endif %} num">{{ r.last }}%</span></td>
+            <td class="num font-semibold">{{ r.best }}%</td>
+            <td>
+              {% if r.ready is None %}<span class="pill pill-gray" title="Hali aralash test yechmagan">—</span>
+              {% elif r.ready > pass_percent %}<span class="pill pill-ok num"><i data-lucide="check" class="w-3.5 h-3.5"></i> {{ r.ready }}%</span>
+              {% else %}<span class="pill pill-sun num">{{ r.ready }}%</span>{% endif %}
+            </td>
+            <td class="text-xs muted font-semibold whitespace-nowrap">{{ r.last_at|date:"d.m.Y H:i" }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if table_more %}<p class="px-5 py-3 text-xs muted font-semibold border-t border-line">Yana {{ table_more }} nafar o'quvchi bor — ro'yxatni sinf bo'yicha saralang.</p>{% endif %}
+      {% else %}
+      <div class="empty">
+        <span class="em">🐍</span>
+        <h3>{% if sel_class %}Bu sinfdan hali hech kim PCEP testini yechmagan{% else %}Hali hech bir o'quvchi PCEP testini yechmagan{% endif %}</h3>
+        <p class="max-w-md mx-auto">O'quvchilar o'z kabinetidagi «PCEP» bo'limida modul testlari, aralash test va imtihon rejimini yechishadi. Natijalar shu yerda paydo bo'ladi.</p>
+        <a href="{% url 'pcep:home' %}" class="btn-3d btn-ghost sm mt-4"><i data-lucide="circle-play" class="w-4 h-4"></i> Testni o'zingiz sinab ko'ring</a>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- ============ so'nggi urinishlar ============ -->
+    {% if recent %}
+    <section class="card p-5">
+      <h2 class="section-title mb-2"><i data-lucide="history" class="w-5 h-5 text-brand"></i> So'nggi urinishlar</h2>
+      <div class="grid sm:grid-cols-2 gap-x-4">
+        {% for a in recent %}
+        <a href="{% url 'pcep:result' a.id %}" class="flex items-center gap-3 p-2.5 -mx-1 rounded-xl hover:bg-soft min-w-0">
+          <span class="icon-chip sm {% if a.percent >= pass_percent %}ic-ok{% else %}ic-sun{% endif %}"><i data-lucide="{% if a.percent >= pass_percent %}badge-check{% else %}file-clock{% endif %}"></i></span>
+          <span class="flex-1 min-w-0">
+            <span class="block font-bold text-sm truncate">{{ a.student.first_name }} {{ a.student.last_name }} <span class="muted font-semibold">· {{ a.student.school_class.name }}</span></span>
+            <span class="block text-xs muted font-semibold truncate">{% if a.mode == "module" and a.module %}{{ a.module.number }}-modul testi{% else %}{{ a.get_mode_display }}{% endif %} · {{ a.finished_at|date:"d.m H:i" }}</span>
+          </span>
+          <span class="pill {% if a.percent >= pass_percent %}pill-ok{% else %}pill-bad{% endif %} num">{{ a.percent|floatformat:0 }}%</span>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="grid lg:grid-cols-2 xl:grid-cols-1 gap-6 items-start min-w-0">
+    <!-- ============ modullar ============ -->
+    <section class="card p-5">
+      <h2 class="section-title mb-4"><i data-lucide="blocks" class="w-5 h-5 text-brand"></i> Modullar bo'yicha</h2>
+      <div class="space-y-4">
+        {% for x in modules %}
+        <div>
+          <div class="flex justify-between gap-3 text-sm"><span class="font-bold min-w-0 truncate">{{ x.m.number }}-modul <span class="muted font-semibold">· {{ x.m.title }}</span></span>
+            <span class="num font-bold flex-none">{% if x.pct is None %}<span class="muted">—</span>{% else %}{{ x.pct }}%{% endif %}</span></div>
+          <div class="bar mt-1.5 {% if x.pct is not None %}{% if x.pct >= pass_percent %}ok{% elif x.pct >= 50 %}sun{% else %}bad{% endif %}{% endif %}"><span style="width: {{ x.pct|default:0|floatformat:"0u" }}%"></span></div>
+          <div class="text-xs muted font-semibold mt-1">{{ x.questions }} ta savol{% if x.answered %} · {{ x.answered }} ta javob{% endif %}</div>
+        </div>
+        {% empty %}
+        <p class="text-sm muted">Modullar hali yuklanmagan.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- ============ zaif bo'limlar ============ -->
+    <section class="card p-5">
+      <h2 class="section-title mb-3"><i data-lucide="target" class="w-5 h-5 text-bad"></i> Ko'p xato qilinadigan bo'limlar</h2>
+      {% if sections %}
+      <div class="space-y-3">
+        {% for s in sections %}
+        <div>
+          <div class="flex justify-between gap-3 text-sm font-bold"><span class="min-w-0"><span class="pill pill-gray mr-1">{{ s.section }}</span> {{ s.name }}</span><span class="num flex-none">{{ s.wrong_pct }}%</span></div>
+          <div class="bar bad mt-1.5"><span style="width: {{ s.wrong_pct|floatformat:"0u" }}%"></span></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-sm muted">Yetarli ma'lumot yo'q — har bir bo'limdan kamida 3 ta javob kerak.</p>
+      {% endif %}
+    </section>
+
+    <!-- ============ savollar banki ============ -->
+    <section class="card p-5">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="section-title"><i data-lucide="database" class="w-5 h-5 text-brand"></i> Savollar banki</h2>
+        <span class="text-2xl font-extrabold num">{{ tiles.questions }}</span>
+      </div>
+      <div class="divide-y divide-line text-sm">
+        {% for label, n in banks %}
+        <div class="flex justify-between py-2"><span class="font-semibold">{{ label }}</span><span class="num font-bold">{{ n }}</span></div>
+        {% endfor %}
+      </div>
+      {% if kinds %}
+      <div class="flex flex-wrap gap-1.5 mt-3">{% for label, n in kinds %}<span class="pill pill-brand">{{ label }} · {{ n }}</span>{% endfor %}</div>
+      {% endif %}
+      {% if tiles.review %}
+      <a href="{% url 'pcep:manage' %}?review=1" class="mt-4 flex items-center gap-3 rounded-2xl bg-sun/15 border border-sun/60 p-3 text-sm font-semibold hover:bg-sun/25 transition">
+        <i data-lucide="triangle-alert" class="w-5 h-5 text-sun-dark flex-none"></i>
+        <span class="flex-1">{{ tiles.review }} ta savolni tekshirish kerak</span>
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </a>
+      {% endif %}
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        <a href="{% url 'pcep:manage' %}" class="btn-3d btn-ghost sm"><i data-lucide="list" class="w-4 h-4"></i> Ro'yxat</a>
+        <a href="{% url 'pcep:manage_export' %}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Eksport</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

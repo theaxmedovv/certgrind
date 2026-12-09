@@ -30,12 +30,12 @@
     <h2 class="font-bold mb-3">Mavzular bo'yicha taqsimot <span class="muted font-normal">· jami {{ st.count }} ta</span></h2>
     {% for t in st.topics %}
     <div class="mb-2"><div class="flex justify-between text-sm"><span>{{ t.order }}. {{ t.name }}</span><span class="num font-bold">{{ t.n }} ta · {{ t.pct }}%</span></div>
-      <div class="h-3 rounded-full bg-line overflow-hidden"><div class="h-full bg-brand" style="width:{{ t.pct }}%"></div></div></div>
+      <div class="h-3 rounded-full bg-line overflow-hidden"><div class="h-full bg-brand" style="width:{{ t.pct|floatformat:"0u" }}%"></div></div></div>
     {% empty %}<p class="muted">To'plam bo'sh.</p>{% endfor %}
   </section>
   <section class="card p-5">
     <h2 class="font-bold mb-3">Qiyinlik</h2>
-    <div class="flex h-4 rounded-full overflow-hidden bg-line"><div class="bg-ok" style="width:{{ st.diff_pct.easy }}%"></div><div class="bg-sun" style="width:{{ st.diff_pct.medium }}%"></div><div class="bg-bad" style="width:{{ st.diff_pct.hard }}%"></div></div>
+    <div class="flex h-4 rounded-full overflow-hidden bg-line"><div class="bg-ok" style="width:{{ st.diff_pct.easy|floatformat:"0u" }}%"></div><div class="bg-sun" style="width:{{ st.diff_pct.medium|floatformat:"0u" }}%"></div><div class="bg-bad" style="width:{{ st.diff_pct.hard|floatformat:"0u" }}%"></div></div>
     <ul class="mt-3 text-sm space-y-1">
       <li class="flex justify-between"><span><span class="inline-block w-3 h-3 rounded-full bg-ok"></span> Oson</span><b class="num">{{ st.diff.easy }}</b></li>
       <li class="flex justify-between"><span><span class="inline-block w-3 h-3 rounded-full bg-sun"></span> O'rta</span><b class="num">{{ st.diff.medium }}</b></li>

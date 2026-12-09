@@ -2,17 +2,31 @@
 {% block title %}Kirish — Bilimdon{% endblock %}
 {% block body_class %}bg-student-anim kid{% endblock %}
 {% block body %}
-<div class="relative z-10 min-h-screen flex flex-col items-center justify-center p-4 page-in">
-  <a href="{% url 'home' %}" class="font-kid font-extrabold text-5xl drop-shadow-lg mb-5 flex items-center gap-2"><span class="anim-bob inline-block">🧠</span> Bilimdon</a>
-  <form method="post" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-6 w-full max-w-sm space-y-4">
+<div class="relative z-10 min-h-screen flex flex-col items-center justify-center px-4 py-10 page-in">
+  <a href="{% url 'home' %}" class="flex items-center gap-3 mb-6">
+    {% include "partials/logo.html" with cls="!w-12 !h-12 !rounded-2xl" %}
+    <span class="brand-word text-5xl drop-shadow-lg">Bilimdon</span>
+  </a>
+  <form method="post" class="bg-white text-slate-800 rounded-[28px] shadow-2xl p-6 w-full max-w-sm space-y-4{% if error %} anim-shake{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
-    <h1 class="font-kid font-extrabold text-2xl text-center">Shaxsiy kodingni kirit</h1>
-    <input name="code" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" autofocus required
-           placeholder="••••••" class="w-full border-2 border-slate-200 rounded-2xl px-4 py-3 text-center text-2xl tracking-widest font-kid font-extrabold focus:border-brand outline-none">
-    {% if error %}<p class="text-bad-dark font-bold text-sm text-center">{{ error }}</p>{% endif %}
-    <button class="btn-3d btn-brand w-full text-xl py-4">Kirish →</button>
-    <p class="text-center text-sm">Hisobing yo'qmi? <a href="{% url 'student_register' %}" class="text-brand font-extrabold underline">Ro'yxatdan o't</a></p>
+    <div class="text-center">
+      <span class="icon-chip lg ic-brand mx-auto"><i data-lucide="key-round"></i></span>
+      <h1 class="font-kid font-extrabold text-2xl mt-3">Shaxsiy kodingni kirit</h1>
+      <p class="text-sm text-slate-500 font-semibold mt-0.5">Ro'yxatdan o'tganda o'ylab topgan kodingni yoz</p>
+    </div>
+    <div class="relative" x-data="{ show: false }">
+      <input name="code" type="password" :type="show ? 'text' : 'password'" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" autofocus required
+             placeholder="••••••" aria-label="Shaxsiy kod"
+             class="w-full border-2 {% if error %}border-bad/70{% else %}border-slate-200{% endif %} rounded-2xl pl-12 pr-12 py-3 text-center text-2xl tracking-widest font-kid font-extrabold focus:border-brand outline-none">
+      <button type="button" @click="show = !show" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-xl text-slate-400 hover:text-brand hover:bg-slate-50" :aria-label="show ? 'Kodni yashirish' : 'Kodni ko\'rsatish'">
+        <span x-show="!show"><i data-lucide="eye" class="w-5 h-5"></i></span><span x-show="show" x-cloak><i data-lucide="eye-off" class="w-5 h-5"></i></span>
+      </button>
+    </div>
+    {% if error %}<p class="text-bad-dark font-bold text-sm flex items-center justify-center gap-1.5 text-center"><i data-lucide="circle-alert" class="w-4 h-4 flex-none"></i> {{ error }}</p>{% endif %}
+    <button class="btn-3d btn-brand w-full text-xl py-4">Kirish <i data-lucide="arrow-right" class="w-5 h-5"></i></button>
+    <p class="text-center text-sm font-semibold">Hisobing yo'qmi? <a href="{% url 'student_register' %}" class="text-brand font-extrabold underline">Ro'yxatdan o't</a></p>
   </form>
+  <a href="{% url 'login' %}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold opacity-80 hover:opacity-100"><i data-lucide="briefcase" class="w-4 h-4"></i> O'qituvchi kirishi</a>
 </div>
 {% endblock %}

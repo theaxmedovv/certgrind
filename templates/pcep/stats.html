@@ -1,71 +1,104 @@
-{% extends "base.html" %}
-{% block title %}Statistika — PCEP{% endblock %}
-{% block body_class %}bg-surface text-ink{% endblock %}
-{% block body %}
-<div class="max-w-3xl mx-auto p-4 sm:p-6 page-in">
-  <a href="{% url 'pcep:home' %}" class="text-sm text-muted hover:underline">← PCEP</a>
-  <h1 class="font-kid font-extrabold text-3xl mt-2">📊 Statistika</h1>
-
-  {% if not has_data %}
-  <p class="mt-6 text-muted">Hali tugatilgan test yo'q. Birinchi testni yechgach statistika shu yerda ko'rinadi.</p>
-  {% else %}
-  <div class="mt-5 rounded-2xl p-5 border-2 {% if ready and ready.pct > 70 %}border-ok bg-ok/10{% else %}border-line bg-card{% endif %}">
-    <div class="text-sm text-muted">Imtihonga tayyorlik (oxirgi {{ ready.n|default:0 }} ta aralash test o'rtachasi)</div>
-    {% if ready %}
-    <div class="font-kid font-extrabold text-4xl {% if ready.pct > 70 %}text-ok-dark{% endif %}">{{ ready.pct }}%</div>
-    <div class="text-sm">{% if ready.pct > 70 %}Yaxshi, imtihonga tayyor ko'rinasiz!{% else %}Tayyor deyish uchun 70% dan yuqori bo'lishi kerak.{% endif %}</div>
-    {% else %}
-    <div class="text-muted mt-1">Hisoblash uchun kamida bitta «Aralash test» yeching.</div>
-    {% endif %}
+{% extends base_template|default:"student/base.html" %}
+{% block title %}PCEP statistikasi — Bilimdon{% endblock %}
+{% block content %}
+<a href="{% url 'pcep:home' %}" class="inline-flex items-center gap-1.5 text-sm font-bold muted hover:text-brand mb-4"><i data-lucide="arrow-left" class="w-4 h-4"></i> PCEP bo'limi</a>
+<div class="page-head">
+  <div>
+    <div class="eyebrow">PCEP-30-02</div>
+    <h1 class="{% if not as_teacher %}font-kid{% endif %}">Mening PCEP statistikam</h1>
+    <p class="font-semibold">Har bir urinish, modullar bo'yicha o'sish va eng ko'p xato qilinadigan bo'limlar.</p>
   </div>
+</div>
 
-  <h2 class="font-kid font-bold text-lg mt-8 mb-2">Modullar bo'yicha o'sish</h2>
-  <div class="bg-card border border-line rounded-2xl p-3"><canvas id="chart" height="220"></canvas></div>
+{% if not has_data %}
+<div class="card empty">
+  <span class="em anim-bob">📊</span>
+  <h3>Hali tugatilgan test yo'q</h3>
+  <p>Birinchi testni yechgach statistika shu yerda ko'rinadi.</p>
+  <a href="{% url 'pcep:home' %}" class="btn-3d btn-brand sm mt-4">Testni boshlash</a>
+</div>
+{% else %}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 stagger">
+  <div class="tile"><span class="icon-chip ic-brand"><i data-lucide="list-checks"></i></span><div><div class="v">{{ summary.n }}</div><div class="l">Yechilgan test</div></div></div>
+  <div class="tile"><span class="icon-chip ic-sky"><i data-lucide="percent"></i></span><div><div class="v">{{ summary.avg }}%</div><div class="l">O'rtacha natija</div></div></div>
+  <div class="tile"><span class="icon-chip ic-ok"><i data-lucide="trophy"></i></span><div><div class="v">{{ summary.best }}%</div><div class="l">Eng yaxshi</div></div></div>
+  <div class="tile"><span class="icon-chip ic-sun"><i data-lucide="badge-check"></i></span><div><div class="v">{{ summary.passed }}</div><div class="l">{{ pass_percent }}% dan o'tgan</div></div></div>
+</div>
 
-  <h2 class="font-kid font-bold text-lg mt-8 mb-2">Eng ko'p xato qilingan bo'limlar</h2>
+<div class="grid lg:grid-cols-3 gap-5">
+  <section class="card p-5 sm:p-6 lg:col-span-1 flex flex-col items-center text-center {% if ready and ready.pct > pass_percent %}border-ok/60{% endif %}">
+    <h2 class="section-title self-start"><i data-lucide="gauge" class="w-5 h-5 text-brand"></i> Imtihonga tayyorlik</h2>
+    <div class="ring lg {% if ready %}{% if ready.pct > pass_percent %}ok{% else %}sun{% endif %}{% endif %} mt-5" style="--p: {{ ready.pct|default:0|floatformat:"0u" }}"><span class="font-kid">{% if ready %}{{ ready.pct }}%{% else %}—{% endif %}</span></div>
+    {% if ready %}
+    <p class="font-bold mt-4">{% if ready.pct > pass_percent %}Yaxshi, imtihonga tayyor ko'rinasiz! 🎉{% else %}Tayyor deyish uchun {{ pass_percent }}% dan yuqori bo'lishi kerak.{% endif %}</p>
+    <p class="text-xs muted font-semibold mt-1">Oxirgi {{ ready.n }} ta aralash test / imtihon o'rtachasi</p>
+    {% else %}
+    <p class="text-sm muted font-semibold mt-4">Hisoblash uchun kamida bitta «Aralash test» yeching.</p>
+    {% endif %}
+  </section>
+
+  <section class="card p-5 sm:p-6 lg:col-span-2">
+    <h2 class="section-title mb-3"><i data-lucide="chart-line" class="w-5 h-5 text-brand"></i> Modullar bo'yicha o'sish</h2>
+    <div class="h-64"><canvas id="chart"></canvas></div>
+  </section>
+</div>
+
+<section class="card p-5 sm:p-6 mt-5">
+  <h2 class="section-title mb-3"><i data-lucide="target" class="w-5 h-5 text-bad"></i> Eng ko'p xato qilingan bo'limlar</h2>
   {% if sections %}
-  <ul class="bg-card border border-line rounded-2xl divide-y divide-line">
+  <div class="space-y-3">
     {% for s in sections %}
-    <li class="p-3 flex justify-between gap-3 text-sm"><span><b>{{ s.section }}</b> {{ s.name }}</span><span class="font-bold {% if s.wrong_pct >= 40 %}text-bad-dark{% endif %}">{{ s.wrong_pct }}% xato</span></li>
+    <div>
+      <div class="flex justify-between gap-3 text-sm font-bold"><span><span class="pill pill-gray mr-1">{{ s.section }}</span> {{ s.name }}</span><span class="num {% if s.wrong_pct >= 40 %}text-bad-dark dark:text-bad{% endif %}">{{ s.wrong_pct }}% xato</span></div>
+      <div class="bar bad mt-1.5"><span style="width: {{ s.wrong_pct|floatformat:"0u" }}%"></span></div>
+    </div>
     {% endfor %}
-  </ul>
-  {% else %}<p class="text-sm text-muted">Hozircha yetarli ma'lumot yo'q (har bir bo'limdan kamida 3 ta javob kerak).</p>{% endif %}
+  </div>
+  {% else %}<p class="text-sm muted font-semibold">Hozircha yetarli ma'lumot yo'q (har bir bo'limdan kamida 3 ta javob kerak).</p>{% endif %}
+</section>
 
-  <h2 class="font-kid font-bold text-lg mt-8 mb-2">Urinishlar tarixi</h2>
-  <div class="bg-card border border-line rounded-2xl overflow-x-auto">
-    <table class="w-full text-sm">
-      <thead><tr class="text-left text-muted"><th class="p-2">Sana</th><th class="p-2">Test</th><th class="p-2">Natija</th><th class="p-2">Vaqt</th><th></th></tr></thead>
+<section class="card overflow-hidden mt-5">
+  <h2 class="section-title p-5 sm:px-6 pb-3"><i data-lucide="history" class="w-5 h-5 text-brand"></i> Urinishlar tarixi</h2>
+  <div class="overflow-x-auto">
+    <table class="tbl">
+      <thead><tr><th>Sana</th><th>Test</th><th>Natija</th><th>Vaqt</th><th></th></tr></thead>
       <tbody>
       {% for a in history %}
-      <tr class="border-t border-line">
-        <td class="p-2 whitespace-nowrap">{{ a.finished_at|date:"d.m H:i" }}</td>
-        <td class="p-2">{% if a.mode == "module" %}{{ a.module.number }}-modul{% else %}{{ a.get_mode_display }}{% endif %}</td>
-        <td class="p-2 font-bold {% if a.percent >= 70 %}text-ok-dark{% endif %}">{{ a.correct }}/{{ a.total }} · {{ a.percent|floatformat:0 }}%</td>
-        <td class="p-2">{% widthratio a.duration_seconds 60 1 %} daq</td>
-        <td class="p-2"><a class="underline" href="{% url 'pcep:review' a.id %}">Ko'rish</a></td>
+      <tr>
+        <td class="whitespace-nowrap font-semibold">{{ a.finished_at|date:"d.m.Y H:i" }}</td>
+        <td class="font-bold">{% if a.mode == "module" %}{{ a.module.number }}-modul{% else %}{{ a.get_mode_display }}{% endif %}</td>
+        <td><span class="pill {% if a.percent >= pass_percent %}pill-ok{% else %}pill-bad{% endif %} num">{{ a.correct }}/{{ a.total }} · {{ a.percent|floatformat:0 }}%</span></td>
+        <td class="num muted font-semibold">{% widthratio a.duration_seconds 60 1 %} daq</td>
+        <td class="text-right"><a class="font-extrabold text-brand inline-flex items-center gap-1" href="{% url 'pcep:review' a.id %}">Ko'rish <i data-lucide="chevron-right" class="w-4 h-4"></i></a></td>
       </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  {% endif %}
-</div>
+</section>
+{% endif %}
 {{ series|json_script:"series" }}
 {% endblock %}
 {% block scripts %}
 {% if has_data %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-const series = JSON.parse(document.getElementById('series').textContent);
-const colors = ['#4f46e5', '#16a34a', '#f59e0b', '#ef4444', '#0ea5e9', '#a855f7', '#64748b'];
-new Chart(document.getElementById('chart'), {
-  type: 'line',
-  data: { datasets: Object.entries(series).map(([name, pts], i) => ({
-    label: name, data: pts.map((p, k) => ({ x: k + 1, y: p.y })), borderColor: colors[i % colors.length],
-    backgroundColor: colors[i % colors.length], tension: .25, pointRadius: 4 })) },
-  options: { responsive: true, scales: { y: { min: 0, max: 100, title: { display: true, text: '%' } }, x: { type: 'linear', title: { display: true, text: 'Urinish №' }, ticks: { precision: 0 } } },
-    plugins: { legend: { position: 'bottom' } } }
-});
+(function () {
+  const series = JSON.parse(document.getElementById('series').textContent);
+  const colors = ['#6C3BFF', '#16a34a', '#f59e0b', '#ef4444', '#0ea5e9', '#ec4899', '#64748b'];
+  const dark = document.documentElement.classList.contains('dark');
+  const grid = dark ? 'rgba(255,255,255,.08)' : 'rgba(20,20,60,.07)', tick = dark ? '#a0a4c0' : '#646884';
+  new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: { datasets: Object.entries(series).map(([name, pts], i) => ({
+      label: name, data: pts.map((p, k) => ({ x: k + 1, y: p.y })), borderColor: colors[i % colors.length],
+      backgroundColor: colors[i % colors.length], tension: .3, pointRadius: 4, borderWidth: 2.5 })) },
+    options: { responsive: true, maintainAspectRatio: false,
+      scales: { y: { min: 0, max: 100, grid: { color: grid }, ticks: { color: tick, callback: v => v + '%' } },
+                x: { type: 'linear', grid: { display: false }, title: { display: true, text: 'Urinish №', color: tick }, ticks: { precision: 0, color: tick } } },
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, color: tick } } } }
+  });
+})();
 </script>
 {% endif %}
 {% endblock %}

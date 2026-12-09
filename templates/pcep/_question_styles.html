@@ -1,0 +1,43 @@
+{# PCEP savol komponenti uslublari (o'quvchi testi va o'qituvchi formasidagi jonli ko'rinish). Kod bloki (.codebox) — static/css/app.css da. #}
+<style>
+  .opt { display: flex; gap: .8rem; align-items: flex-start; width: 100%; text-align: left; padding: .9rem 1rem; border: 2px solid rgb(var(--c-line)); border-radius: 18px; background: rgb(var(--c-card)); cursor: pointer; transition: border-color .15s, background-color .15s, transform .1s, box-shadow .15s; font-weight: 600; }
+  .opt:hover { border-color: rgb(var(--c-brand) / .55); box-shadow: 0 6px 18px -12px rgb(var(--c-brand) / .6); }
+  .opt:active { transform: scale(.995); }
+  .opt.on { border-color: rgb(var(--c-brand)); background: rgb(var(--c-brand) / .08); box-shadow: 0 0 0 3px rgb(var(--c-brand) / .12); }
+  .opt .mark { width: 24px; height: 24px; border: 2px solid rgb(var(--c-muted) / .7); flex: none; margin-top: 1px; display: grid; place-items: center; font-size: .75rem; color: #fff; transition: all .15s; }
+  .opt .mark.r { border-radius: 50%; } .opt .mark.c { border-radius: 7px; }
+  .opt.on .mark { background: rgb(var(--c-brand)); border-color: rgb(var(--c-brand)); }
+  .mono { font-family: var(--font-mono); font-size: .85rem; white-space: pre-wrap; }
+  .qbtn { width: 38px; height: 38px; border-radius: 12px; font-weight: 800; font-size: .85rem; border: 2px solid rgb(var(--c-line)); background: rgb(var(--c-card)); transition: transform .1s, background-color .15s; }
+  .qbtn:hover { transform: translateY(-1px); border-color: rgb(var(--c-brand) / .5); }
+  .qbtn.ans { background: rgb(var(--c-brand) / .15); border-color: rgb(var(--c-brand) / .5); color: rgb(var(--c-brand-dark)); }
+  .dark .qbtn.ans { color: #d6c8ff; }
+  .qbtn.flag { background: rgb(var(--c-sun) / .35); border-color: rgb(var(--c-sun)); }
+  .qbtn.cur { outline: 3px solid rgb(var(--c-brand)); outline-offset: 2px; }
+  .qbtn.part { background: rgb(var(--c-sun) / .35); border-color: rgb(var(--c-sun)); }
+  .legend-dot { width: .85rem; height: .85rem; border-radius: 4px; border: 2px solid; display: inline-block; vertical-align: -2px; margin-right: .35rem; }
+
+  /* ---- interaktiv savollar ---- */
+  .blk { display: inline-block; padding: .3rem .7rem; border-radius: 10px; font-family: var(--font-mono); font-size: .85rem; font-weight: 600;
+         background: rgb(var(--c-brand) / .14); border: 2px solid rgb(var(--c-brand) / .65); cursor: grab; user-select: none; touch-action: none; white-space: pre; }
+  .blk.sel { outline: 3px solid rgb(var(--c-sun)); outline-offset: 1px; }
+  .blk.lock { cursor: default; opacity: .75; background: rgb(var(--c-muted) / .15); border-color: rgb(var(--c-muted) / .6); }
+  .bank { min-height: 56px; display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem; border: 2px dashed rgb(var(--c-line)); border-radius: 16px; background: rgb(var(--c-soft) / .5); }
+  .bank.hot, .slot.hot, .cat.hot, .orow.hot { border-color: rgb(var(--c-sun)); background: rgb(var(--c-sun) / .15); }
+  .slot { display: inline-flex; min-width: 2.6rem; min-height: 2rem; align-items: center; justify-content: center; vertical-align: middle; margin: 0 2px;
+          border: 2px dashed rgb(var(--c-muted)); border-radius: 10px; padding: 1px; cursor: pointer; }
+  .slot.full { border-style: solid; border-color: rgb(var(--c-brand)); }
+  .slot .blk { padding: .15rem .5rem; }
+  .cline { font-family: var(--font-mono); font-size: .9rem; line-height: 2.5; white-space: pre; }
+  .gapcode { background: rgb(var(--c-soft) / .55); border: 1px solid rgb(var(--c-line)); border-radius: 16px; padding: .5rem 1rem; overflow-x: auto; }
+  .gapcode .hljs-keyword, .gapcode .hljs-built_in { color: #C2185B; } .gapcode .hljs-string { color: #0A7F3F; }
+  .gapcode .hljs-number, .gapcode .hljs-literal { color: #6F42C1; } .gapcode .hljs-title, .gapcode .hljs-function { color: #005CC5; }
+  .gapcode .hljs-comment { color: rgb(var(--c-muted)); font-style: italic; }
+  .dark .gapcode .hljs-keyword, .dark .gapcode .hljs-built_in { color: #FF79C6; } .dark .gapcode .hljs-string { color: #F1FA8C; }
+  .dark .gapcode .hljs-number, .dark .gapcode .hljs-literal { color: #BD93F9; } .dark .gapcode .hljs-title, .dark .gapcode .hljs-function { color: #50FA7B; }
+  .mrow { display: flex; align-items: center; gap: .75rem; padding: .5rem; }
+  .cat { border: 2px dashed rgb(var(--c-muted) / .7); border-radius: 16px; padding: .6rem; min-height: 90px; }
+  .orow { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border: 2px solid rgb(var(--c-line)); border-radius: 14px; background: rgb(var(--c-card)); margin-top: .5rem; }
+  .ghost { position: fixed; z-index: 9999; pointer-events: none; opacity: .9; transform: translate(-50%, -50%) scale(1.05); box-shadow: 0 10px 25px rgb(0 0 0 / .25); }
+  body.dragging { user-select: none; cursor: grabbing; }
+</style>

@@ -1,0 +1,97 @@
+      <p class="font-semibold whitespace-pre-wrap" x-text="cur.text"></p>
+
+      <template x-if="cur.code">
+        <div class="codebox mt-3"><div class="nums" x-html="lineNums(cur.code)"></div><pre><code x-html="hl(cur.code)"></code></pre></div>
+      </template>
+
+      <!-- ===== single / multiple ===== -->
+      <template x-if="cur.kind === 'single' || cur.kind === 'multiple'">
+        <div>
+          <p x-show="cur.multiple" class="mt-3 text-sm font-bold text-brand-dark bg-brand/10 rounded-xl px-3 py-2"><span x-text="cur.n_correct"></span> ta javobni tanlang</p>
+          <div class="mt-4 space-y-2.5">
+            <template x-for="o in cur.options" :key="o.id">
+              <button type="button" class="opt" :class="isOn(o.id) && 'on'" @click="choose(o.id)">
+                <span class="mark" :class="cur.multiple ? 'c' : 'r'"><span x-show="isOn(o.id)">✓</span></span>
+                <span class="flex-1 min-w-0 overflow-x-auto" :class="isCode(o.text) && 'mono'" x-text="o.text" :style="isCode(o.text) ? '' : 'white-space:pre-wrap'"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ===== interaktiv: umumiy yo'riqnoma ===== -->
+      <p x-show="isInter(cur)" class="mt-3 text-xs text-muted">Blokni sudrab tashlang yoki avval blokni, keyin katakni bosing. Joylashtirilgan blokni bossangiz, u qaytib chiqadi.</p>
+      <p x-show="cur.kind === 'code_gap' && cur.decoys" class="mt-2 text-sm font-semibold text-brand-dark">Eslatma: ba'zi bloklar ishlatilmaydi.</p>
+
+      <!-- ===== match ===== -->
+      <template x-if="cur.kind === 'match'">
+        <div class="mt-3 grid sm:grid-cols-2 gap-4">
+          <div><div class="text-xs font-bold text-muted mb-1">Bloklar</div>
+            <div class="bank" data-drop="bank" :class="hot==='bank' && 'hot'">
+              <template x-for="b in bankBlocks()" :key="b.id"><span class="blk" :class="sel===b.id && 'sel'" :data-blk="b.id" @pointerdown="dragStart($event, b.id)" @click="blockClick(b.id)" x-text="b.text"></span></template>
+            </div></div>
+          <div class="space-y-2">
+            <template x-for="t in cur.targets" :key="t.id">
+              <div class="mrow border border-line rounded-xl bg-card">
+                <code class="flex-1 text-sm" x-text="t.text"></code>
+                <span class="slot" :class="[slots()[t.id] ? 'full' : '', hot==='s:'+t.id ? 'hot' : '']" :data-drop="'s:' + t.id" @click="slotClick(t.id)" style="min-width:7rem">
+                  <template x-if="slots()[t.id]"><span class="blk" :class="sel===slots()[t.id] && 'sel'" :data-blk="slots()[t.id]" @pointerdown="dragStart($event, slots()[t.id])" x-text="blockText(slots()[t.id])"></span></template>
+                </span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ===== code_gap ===== -->
+      <template x-if="cur.kind === 'code_gap'">
+        <div class="mt-3">
+          <div class="text-xs font-bold text-muted mb-1">Bloklar</div>
+          <div class="bank mb-3" data-drop="bank" :class="hot==='bank' && 'hot'">
+            <template x-for="b in bankBlocks()" :key="b.id"><span class="blk" :class="sel===b.id && 'sel'" :data-blk="b.id" @pointerdown="dragStart($event, b.id)" @click="blockClick(b.id)" x-text="b.text"></span></template>
+          </div>
+          <div class="gapcode">
+            <template x-for="(line, li) in cur.lines" :key="li">
+              <div class="cline"><template x-for="(p, pi) in line" :key="pi"><span><template x-if="p.t !== undefined"><span x-html="hl(p.t)"></span></template><template x-if="p.slot"><span class="slot" :class="[slots()[p.slot] ? 'full' : '', hot==='s:'+p.slot ? 'hot' : '']" :data-drop="'s:' + p.slot" @click="slotClick(p.slot)"><template x-if="slots()[p.slot]"><span class="blk" :class="sel===slots()[p.slot] && 'sel'" :data-blk="slots()[p.slot]" @pointerdown="dragStart($event, slots()[p.slot])" x-text="blockText(slots()[p.slot])"></span></template><template x-if="!slots()[p.slot]"><span class="text-transparent select-none">__</span></template></span></template></span></template></div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ===== categorize ===== -->
+      <template x-if="cur.kind === 'categorize'">
+        <div class="mt-3 grid sm:grid-cols-2 gap-4">
+          <div><div class="text-xs font-bold text-muted mb-1">Bloklar</div>
+            <div class="bank" data-drop="bank" :class="hot==='bank' && 'hot'">
+              <template x-for="b in bankBlocks()" :key="b.id"><span class="blk" :class="sel===b.id && 'sel'" :data-blk="b.id" @pointerdown="dragStart($event, b.id)" @click="blockClick(b.id)" x-text="b.text"></span></template>
+            </div></div>
+          <div class="space-y-3">
+            <template x-for="c in cur.categories" :key="c.id">
+              <div class="cat" :class="hot==='c:'+c.id && 'hot'" :data-drop="'c:' + c.id" @click="catClick(c.id)">
+                <div class="text-sm font-bold mb-2" x-text="c.label"></div>
+                <div class="flex flex-wrap gap-2">
+                  <template x-for="b in catBlocks(c.id)" :key="b.id"><span class="blk" :class="[sel===b.id && 'sel', isLocked(b.id) && 'lock']" :data-blk="b.id" @pointerdown="dragStart($event, b.id)" @click.stop="catBlockClick(b.id)" x-text="b.text"></span></template>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- ===== order ===== -->
+      <template x-if="cur.kind === 'order'">
+        <div class="mt-3">
+          <div class="text-xs font-bold text-muted" x-text="'▲ ' + cur.top_label"></div>
+          <template x-for="(id, idx) in orderList()" :key="id">
+            <div class="orow" :class="[hot==='o:'+idx && 'hot', sel===id && 'ring-2 ring-sun']" :data-drop="'o:' + idx" @click="orderClick(id)">
+              <span class="blk" style="cursor:grab" :data-blk="id" @pointerdown="dragStart($event, id)" x-text="'⠿ ' + blockText(id)"></span>
+              <span class="flex-1"></span>
+              <button type="button" class="px-2 text-lg" :disabled="idx === 0" @click.stop="moveOrder(idx, -1)" aria-label="Yuqoriga">↑</button>
+              <button type="button" class="px-2 text-lg" :disabled="idx === orderList().length - 1" @click.stop="moveOrder(idx, 1)" aria-label="Pastga">↓</button>
+            </div>
+          </template>
+          <div class="text-xs font-bold text-muted mt-2" x-text="'▼ ' + cur.bottom_label"></div>
+        </div>
+      </template>
+
+      <button type="button" x-show="isInter(cur)" class="btn-3d sm mt-4" @click="clearInter()">Tozalash</button>

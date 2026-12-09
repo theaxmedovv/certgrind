@@ -1,0 +1,26 @@
+{% extends "teacher/base.html" %}
+{% block title %}Yangi PCEP savoli — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head !mb-3">
+  <div>
+    <div class="eyebrow">PCEP sertifikati</div>
+    <h1>Yangi savol: turini tanlang</h1>
+    <p>Tur o'quvchi savolni qanday ko'rishi va qanday javob berishini belgilaydi. Qo'shgandan keyin turini o'zgartirib bo'lmaydi.</p>
+  </div>
+</div>
+{% include "pcep/manage/_tabs.html" %}
+<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger">
+  {% for c in cards %}
+  <a href="{% url 'pcep:manage_new' c.type %}" class="card card-hover p-5 block group">
+    <div class="flex items-start gap-3">
+      <span class="w-12 h-12 rounded-2xl bg-brand/10 grid place-items-center text-2xl flex-none">{{ c.icon }}</span>
+      <span class="min-w-0">
+        <span class="block font-extrabold group-hover:text-brand">{{ c.title }}</span>
+        <span class="block text-sm mt-1">{{ c.what }}</span>
+      </span>
+    </div>
+    <div class="muted text-xs mt-3 pt-3 border-t border-line"><b>O'quvchi ko'radi:</b> {{ c.sees }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

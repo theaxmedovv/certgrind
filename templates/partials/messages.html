@@ -1,0 +1,9 @@
+{# Django xabarlari (messages): o'qituvchi paneli va o'quvchi kabineti ramkalarida. 6 soniyadan keyin yo'qoladi. #}
+{% for m in messages %}
+  <div x-data="{ show: true }" x-init="setTimeout(() => show = false, 6000)" x-show="show" x-transition
+       class="mb-4 rounded-2xl px-4 py-3 font-semibold border flex items-start gap-3 {% if m.tags == 'error' %}bg-bad/10 border-bad/40 text-bad-dark dark:text-bad{% elif m.tags == 'warning' %}bg-sun/15 border-sun/60{% else %}bg-ok/10 border-ok/40 text-ok-dark dark:text-ok{% endif %}" role="status">
+    <i data-lucide="{% if m.tags == 'error' %}circle-alert{% elif m.tags == 'warning' %}triangle-alert{% else %}circle-check{% endif %}" class="w-5 h-5 flex-none mt-0.5"></i>
+    <span class="flex-1">{{ m }}</span>
+    <button @click="show=false" class="opacity-60 hover:opacity-100" aria-label="Yopish"><i data-lucide="x" class="w-4 h-4"></i></button>
+  </div>
+{% endfor %}

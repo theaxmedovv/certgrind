@@ -1,13 +1,25 @@
+"""PCEP tayyorgarlik — o'quvchi kabinetining bo'limi.
+
+Sahifalar loyihaning umumiy ramkasida ochiladi: o'quvchi uchun o'quvchi kabineti (student/base.html),
+sinab ko'rayotgan o'qituvchi uchun o'qituvchi paneli (teacher/base.html).
+"""
 import json
 import re
 
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from students import auth
+from students.auth import current_student, shell
+
 from . import services
 from .models import PcepAttempt, PcepModule, PcepQuestion
+
+
+member_required = auth.member_required("pcep:home")
 
 
 def _stats(qs):
@@ -18,6 +30,7 @@ def _stats(qs):
     return {"last": round(done[0].percent), "best": round(max(a.percent for a in done)), "count": len(done)}
 
 
+@member_required
 def home(request):
     mine = services.attempts_for(request)
     modules = []
@@ -27,16 +40,27 @@ def home(request):
             "n": PcepQuestion.objects.filter(bank="module", module=m).count(),
             "st": _stats(mine.filter(mode="module", module=m)),
         })
-    ctx = {
-        "modules": modules,
-        "mixed_n": PcepQuestion.objects.filter(bank="module").count(),
-        "mixed_st": _stats(mine.filter(mode__in=["mixed", "exam"])),
-        "practice": {"n": PcepQuestion.objects.filter(bank="practice").count(), "st": _stats(mine.filter(mode="practice"))},
-        "final": {"n": PcepQuestion.objects.filter(bank="final").count(), "st": _stats(mine.filter(mode="final"))},
-    }
+    done = mine.filter(finished_at__isnull=False)
+    unfinished = (mine.filter(finished_at__isnull=True, started_at__gte=timezone.now() - timezone.timedelta(days=7))
+                  .select_related("module").order_by("-started_at").first())
+    ctx = shell(
+        request,
+        modules=modules,
+        mixed_n=PcepQuestion.objects.filter(bank="module").count(),
+        mixed_st=_stats(mine.filter(mode__in=["mixed", "exam"])),
+        practice={"n": PcepQuestion.objects.filter(bank="practice").count(), "st": _stats(mine.filter(mode="practice"))},
+        final={"n": PcepQuestion.objects.filter(bank="final").count(), "st": _stats(mine.filter(mode="final"))},
+        ready=services.readiness(mine),
+        done_n=done.count(),
+        overall=_stats(mine),
+        resume=unfinished,
+        pass_percent=services.PASS_PERCENT,
+        exam={"total": services.EXAM_TOTAL, "minutes": services.EXAM_SECONDS // 60},
+    )
     return render(request, "pcep/home.html", ctx)
 
 
+@member_required
 @require_POST
 def start(request, kind):
     module = None
@@ -67,6 +91,22 @@ def _get_attempt(request, attempt_id):
     return attempt
 
 
+def _is_owner(request, attempt):
+    """Urinish egasimi (o'qituvchi o'quvchining natijasini ko'rayotgan bo'lsa — yo'q)."""
+    if attempt.student_id:
+        st = current_student(request)
+        return bool(st and st.id == attempt.student_id)
+    if attempt.user_id:
+        return request.user.is_authenticated and request.user.id == attempt.user_id
+    return True
+
+
+def attempt_title(attempt):
+    if attempt.mode == "module" and attempt.module:
+        return f"{attempt.module.number}-modul testi"
+    return attempt.get_mode_display()
+
+
 def _template_lines(template):
     """Kod shablonini qatorlarga va (matn | katak) bo'laklarga ajratadi."""
     lines = []
@@ -81,18 +121,20 @@ def _template_lines(template):
     return lines
 
 
-def _client_item(a):
-    """Brauzerga yuboriladigan savol ma'lumoti. To'g'ri javoblar YUBORILMAYDI."""
-    q = a.question
+def build_client_item(q, options, option_order, response=None, selected=None, flagged=False):
+    """Brauzerga yuboriladigan savol ma'lumoti. To'g'ri javoblar YUBORILMAYDI.
+
+    options: {id: obj(text, is_correct)} (faqat single/multiple). O'quvchi sahifasi ham, o'qituvchi preview'i ham shuni ishlatadi.
+    """
     base = {
         "id": q.id, "kind": q.question_type, "text": q.text, "code": q.code,
-        "module": q.module.number if q.module else None, "flagged": a.flagged,
+        "module": q.module.number if q.module else None, "flagged": flagged,
     }
     if q.question_type in PcepQuestion.INTERACTIVE:
         ix = q.interaction
         pool = {b["id"]: b for b in (ix.get("blocks") or ix.get("items") or [])}
-        ordered = [pool[i] for i in a.option_order if i in pool] or list(pool.values())
-        base["response"] = a.response or {}
+        ordered = [pool[i] for i in option_order if i in pool] or list(pool.values())
+        base["response"] = response or {}
         if q.question_type == "match":
             base.update(blocks=ordered, targets=ix["targets"])
         elif q.question_type == "order":
@@ -104,14 +146,19 @@ def _client_item(a):
             base.update(blocks=ordered, lines=_template_lines(ix["template"]), n_slots=n_slots,
                         decoys=len(ix["blocks"]) > n_slots)
         return base
-    opts = {o.id: o for o in q.options.all()}
-    n_correct = sum(1 for o in opts.values() if o.is_correct)
+    n_correct = sum(1 for o in options.values() if o.is_correct)
     base.update(
         multiple=q.question_type == "multiple", n_correct=n_correct,  # faqat soni, qaysilari emas
-        options=[{"id": oid, "text": opts[oid].text} for oid in a.option_order if oid in opts],
-        selected=a.selected_option_ids,
+        options=[{"id": oid, "text": options[oid].text} for oid in option_order if oid in options],
+        selected=selected or [],
     )
     return base
+
+
+def _client_item(a):
+    q = a.question
+    options = {} if q.question_type in PcepQuestion.INTERACTIVE else {o.id: o for o in q.options.all()}
+    return build_client_item(q, options, a.option_order, a.response, a.selected_option_ids, a.flagged)
 
 
 def attempt_view(request, attempt_id):
@@ -128,10 +175,10 @@ def attempt_view(request, attempt_id):
         "attempt": attempt.id,
         "items": items,
         "remaining": remaining,
-        "save_url": f"/pcep/attempt/{attempt.id}/save/",
-        "finish_url": f"/pcep/attempt/{attempt.id}/finish/",
+        "save_url": reverse("pcep:save", args=[attempt.id]),
+        "finish_url": reverse("pcep:finish", args=[attempt.id]),
     }
-    return render(request, "pcep/attempt.html", {"attempt": attempt, "data": data})
+    return render(request, "pcep/attempt.html", shell(request, attempt=attempt, data=data, title=attempt_title(attempt)))
 
 
 @require_POST
@@ -166,7 +213,7 @@ def save(request, attempt_id):
 def finish(request, attempt_id):
     attempt = _get_attempt(request, attempt_id)
     services.finish_attempt(attempt)
-    return JsonResponse({"ok": True, "url": f"/pcep/attempt/{attempt.id}/result/"})
+    return JsonResponse({"ok": True, "url": reverse("pcep:result", args=[attempt.id])})
 
 
 def result(request, attempt_id):
@@ -183,13 +230,15 @@ def result(request, attempt_id):
         partial["wrong"] += 1
         partial["ok"] += rep["ok"]
         partial["total"] += rep["total"]
-    return render(request, "pcep/result.html", {
-        "partial": partial if partial["wrong"] else None,
-        "attempt": attempt, "passed": ok, "missing": max(0, need - attempt.correct),
-        "breakdown": bd, "weak": weak if weak and weak["pct"] < 100 else None,
-        "mins": attempt.duration_seconds // 60, "secs": attempt.duration_seconds % 60,
-        "wrong_count": attempt.total - attempt.correct,
-    })
+    return render(request, "pcep/result.html", shell(
+        request,
+        partial=partial if partial["wrong"] else None,
+        attempt=attempt, passed=ok, missing=max(0, need - attempt.correct),
+        breakdown=bd, weak=weak if weak and weak["pct"] < 100 else None,
+        mins=attempt.duration_seconds // 60, secs=attempt.duration_seconds % 60,
+        wrong_count=attempt.total - attempt.correct,
+        owner=_is_owner(request, attempt), title=attempt_title(attempt), pass_percent=services.PASS_PERCENT,
+    ))
 
 
 def _interactive_card(a):
@@ -252,9 +301,14 @@ def review(request, attempt_id):
                                for i in a.option_order if i in opts]
             card["skipped"] = not chosen
         cards.append(card)
-    return render(request, "pcep/review.html", {"attempt": attempt, "cards": cards})
+    wrong = sum(1 for c in cards if not c["ans"].is_correct)
+    flagged = sum(1 for c in cards if c["ans"].flagged)
+    return render(request, "pcep/review.html", shell(
+        request, attempt=attempt, cards=cards, owner=_is_owner(request, attempt), title=attempt_title(attempt),
+        counts={"all": len(cards), "wrong": wrong, "flag": flagged}))
 
 
+@member_required
 @require_POST
 def retry_mistakes(request, attempt_id):
     attempt = _get_attempt(request, attempt_id)
@@ -263,6 +317,7 @@ def retry_mistakes(request, attempt_id):
     return redirect("pcep:attempt", new.id) if new else redirect("pcep:result", attempt.id)
 
 
+@member_required
 def stats(request):
     mine = services.attempts_for(request)
     done = mine.filter(finished_at__isnull=False).order_by("finished_at")
@@ -272,8 +327,11 @@ def stats(request):
         key = f"{a.module.number}-modul" if a.mode == "module" and a.module else {"mixed": "Aralash", "exam": "Aralash", "practice": "Practice", "final": "Final"}.get(a.mode)
         if key:
             series.setdefault(key, []).append({"x": a.finished_at.strftime("%d.%m %H:%M"), "y": round(a.percent)})
-    labels = {a.finished_at.strftime("%d.%m %H:%M") for a in done}
-    return render(request, "pcep/stats.html", {
-        "history": history, "series": series, "sections": services.section_stats(mine),
-        "ready": services.readiness(mine), "has_data": bool(history),
-    })
+    pcts = [a.percent for a in done]
+    return render(request, "pcep/stats.html", shell(
+        request, history=history, series=series, sections=services.section_stats(mine),
+        ready=services.readiness(mine), has_data=bool(history), pass_percent=services.PASS_PERCENT,
+        summary={"n": len(pcts), "avg": round(sum(pcts) / len(pcts)) if pcts else 0,
+                 "best": round(max(pcts)) if pcts else 0,
+                 "passed": sum(1 for x in pcts if services.passed(x))},
+    ))

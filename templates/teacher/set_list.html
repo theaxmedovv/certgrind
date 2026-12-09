@@ -31,7 +31,7 @@
     </div>
     <div class="flex flex-wrap gap-1 mt-2">{% for t in c.topics|slice:":4" %}<span class="chip !py-0 !text-[11px]">{{ t.order }}. {{ t.name }}</span>{% endfor %}{% if c.topics|length > 4 %}<span class="chip !py-0 !text-[11px]">+{{ c.topics|length|add:"-4" }}</span>{% endif %}</div>
     <div class="flex h-2 rounded-full overflow-hidden bg-line mt-3">
-      <div class="bg-ok" style="width:{{ c.stats.diff_pct.easy }}%"></div><div class="bg-sun" style="width:{{ c.stats.diff_pct.medium }}%"></div><div class="bg-bad" style="width:{{ c.stats.diff_pct.hard }}%"></div>
+      <div class="bg-ok" style="width:{{ c.stats.diff_pct.easy|floatformat:"0u" }}%"></div><div class="bg-sun" style="width:{{ c.stats.diff_pct.medium|floatformat:"0u" }}%"></div><div class="bg-bad" style="width:{{ c.stats.diff_pct.hard|floatformat:"0u" }}%"></div>
     </div>
     <div class="text-xs muted mt-2">{% if c.set.last_used_at %}Oxirgi marta: {{ c.set.last_used_at|date:"d.m.Y H:i" }}{% else %}Hali ishlatilmagan{% endif %}{% if c.stats.missing %} · <span class="text-sun-dark font-bold">⚠ {{ c.stats.missing }} ta yetmaydi</span>{% endif %}</div>
   </a>

@@ -1,60 +1,112 @@
 {% extends "teacher/base.html" %}
 {% block title %}Bosh sahifa — Bilimdon{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+<div class="page-head">
   <div>
-    <h1 class="text-2xl sm:text-3xl font-extrabold">{{ greeting }}</h1>
-    <p class="muted">Bugun qanday test o'tkazamiz?</p>
+    <div class="eyebrow">{% now "l, j-F" %}</div>
+    <h1>{{ greeting }}</h1>
+    <p>Bugun qanday test o'tkazamiz?</p>
   </div>
-  <a href="{% url 'room_create' %}" class="btn-3d btn-brand text-lg"><i data-lucide="plus" class="w-5 h-5"></i> Yangi xona yaratish</a>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'question_create' %}" class="btn-3d btn-ghost"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Savol qo'shish</a>
+    <a href="{% url 'room_create' %}" class="btn-3d btn-brand"><i data-lucide="plus" class="w-5 h-5"></i> Yangi xona yaratish</a>
+  </div>
 </div>
 
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6" x-data>
-  <div class="card p-4 flex items-center gap-4"><div class="w-12 h-12 rounded-2xl grid place-items-center bg-brand/15 text-brand"><i data-lucide="library" class="w-6 h-6"></i></div>
-    <div><div class="text-3xl font-extrabold num" x-countup="{{ cards.questions }}">0</div><div class="text-sm muted">Jami savollar</div></div></div>
-  <div class="card p-4 flex items-center gap-4"><div class="w-12 h-12 rounded-2xl grid place-items-center bg-sun/30 text-sun-dark"><i data-lucide="flag" class="w-6 h-6"></i></div>
-    <div><div class="text-3xl font-extrabold num" x-countup="{{ cards.rooms }}">0</div><div class="text-sm muted">O'tkazilgan testlar</div></div></div>
-  <div class="card p-4 flex items-center gap-4"><div class="w-12 h-12 rounded-2xl grid place-items-center bg-ok/20 text-ok-dark"><i data-lucide="users" class="w-6 h-6"></i></div>
-    <div><div class="text-3xl font-extrabold num" x-countup="{{ cards.students }}">0</div><div class="text-sm muted">O'quvchilar</div></div></div>
-  <div class="card p-4 flex items-center gap-4"><div class="w-12 h-12 rounded-2xl grid place-items-center bg-bad/15 text-bad-dark dark:text-bad"><i data-lucide="target" class="w-6 h-6"></i></div>
-    <div><div class="text-3xl font-extrabold num" x-countup="{{ cards.avg }}">0</div><div class="text-sm muted">O'rtacha ball</div></div></div>
+{% if panel_pending %}
+<a href="{% url 'student_list' %}" class="card card-hover p-4 mb-6 flex items-center gap-4 border-sun/70">
+  <span class="icon-chip solid ic-sun"><i data-lucide="user-check"></i></span>
+  <span class="flex-1 min-w-0"><span class="block font-bold">{{ panel_pending }} ta o'quvchi tasdiq kutmoqda</span>
+    <span class="block text-sm muted">Ro'yxatdan o'tgan yangi o'quvchilarni ko'rib chiqing — tasdiqlanmaguncha ular tizimga kira olmaydi.</span></span>
+  <i data-lucide="chevron-right" class="w-5 h-5 muted"></i>
+</a>
+{% endif %}
+
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6 stagger" x-data>
+  <div class="tile"><span class="icon-chip ic-brand"><i data-lucide="library"></i></span>
+    <div class="min-w-0"><div class="v" x-countup="{{ cards.questions }}">0</div><div class="l">Jami savollar</div></div></div>
+  <div class="tile"><span class="icon-chip ic-sun"><i data-lucide="flag"></i></span>
+    <div class="min-w-0"><div class="v" x-countup="{{ cards.rooms }}">0</div><div class="l">O'tkazilgan testlar</div></div></div>
+  <div class="tile"><span class="icon-chip ic-ok"><i data-lucide="users"></i></span>
+    <div class="min-w-0"><div class="v" x-countup="{{ cards.students }}">0</div><div class="l">Ishtirokchilar</div></div></div>
+  <div class="tile"><span class="icon-chip ic-pink"><i data-lucide="target"></i></span>
+    <div class="min-w-0"><div class="v" x-countup="{{ cards.avg }}">0</div><div class="l">O'rtacha ball</div></div></div>
 </div>
 
-<div class="grid lg:grid-cols-3 gap-6">
-  <section class="card p-5 lg:col-span-2">
-    <div class="flex items-center justify-between mb-3"><h2 class="font-extrabold text-lg">Oxirgi testlar</h2><a href="{% url 'room_list' %}" class="text-brand text-sm font-semibold">Hammasi →</a></div>
+<div class="grid lg:grid-cols-5 gap-6">
+  <section class="card p-5 lg:col-span-3">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="section-title"><i data-lucide="door-open" class="w-5 h-5 text-brand"></i> Oxirgi testlar
+        {% if live_rooms %}<span class="pill pill-ok ml-1"><span class="live-dot !w-2 !h-2"></span> {{ live_rooms }} ta faol</span>{% endif %}</h2>
+      <a href="{% url 'room_list' %}" class="text-brand text-sm font-semibold inline-flex items-center gap-1">Hammasi <i data-lucide="arrow-right" class="w-4 h-4"></i></a>
+    </div>
     {% for r in rooms %}
-    <a href="{% url 'room_control' r.pk %}" class="flex items-center gap-4 p-3 rounded-2xl hover:bg-brand/5 transition border-t border-line first:border-0">
-      <div class="font-mono font-extrabold tracking-widest text-brand text-lg">{{ r.code }}</div>
+    <a href="{% url 'room_control' r.pk %}" class="flex items-center gap-4 p-3 -mx-2 rounded-2xl hover:bg-soft transition">
+      <div class="font-mono font-extrabold tracking-widest text-brand text-lg bg-brand/10 rounded-xl px-2.5 py-1 num">{{ r.code }}</div>
       <div class="flex-1 min-w-0"><div class="font-bold truncate">{{ r.name }}</div><div class="text-xs muted">{{ r.created_at|date:"d.m.Y H:i" }} · {{ r.duration_minutes }} daq.</div></div>
-      <span class="chip {% if r.status == 'finished' %}!bg-line !text-muted{% elif r.status == 'waiting' %}!bg-sun/30 !text-sun-dark{% else %}!bg-ok/20 !text-ok-dark{% endif %}">{{ r.get_status_display }}</span>
+      <span class="pill {% if r.status == 'finished' %}pill-gray{% elif r.status == 'waiting' %}pill-sun{% else %}pill-ok{% endif %}">{{ r.get_status_display }}</span>
+      <i data-lucide="chevron-right" class="w-4 h-4 muted hidden sm:block"></i>
     </a>
     {% empty %}
-    <div class="text-center py-10">
-      <div class="text-6xl mb-2">🏝️</div>
-      <p class="font-bold">Hali xona yaratilmagan</p>
-      <p class="muted text-sm mb-4">Birinchi testingizni yarating — bu bir necha daqiqa oladi.</p>
-      <a href="{% url 'room_create' %}" class="btn-3d btn-brand sm">Xona yaratish</a>
+    <div class="empty">
+      <span class="em">🏝️</span>
+      <h3>Hali xona yaratilmagan</h3>
+      <p>Birinchi testingizni yarating — bu bir necha daqiqa oladi.</p>
+      <a href="{% url 'room_create' %}" class="btn-3d btn-brand sm mt-4">Xona yaratish</a>
     </div>
     {% endfor %}
   </section>
 
-  <section class="card p-5">
-    <h2 class="font-extrabold text-lg mb-3">Eng qiyin mavzular</h2>
+  <section class="card p-5 lg:col-span-2">
+    <h2 class="section-title mb-4"><i data-lucide="flame" class="w-5 h-5 text-bad"></i> Eng qiyin mavzular</h2>
     {% for t in hard_topics %}
-    <div class="mb-3">
-      <div class="flex justify-between text-sm font-semibold"><span>{{ t.topic }}</span><span class="num">{{ t.percent }}%</span></div>
-      <div class="h-2.5 rounded-full bg-line overflow-hidden"><div class="h-full rounded-full {% if t.percent >= 50 %}bg-bad{% elif t.percent >= 30 %}bg-sun{% else %}bg-ok{% endif %}" style="width:{{ t.percent }}%"></div></div>
+    <div class="mb-3.5">
+      <div class="flex justify-between gap-3 text-sm font-semibold"><span class="truncate">{{ t.topic }}</span><span class="num flex-none">{{ t.percent }}% xato</span></div>
+      <div class="bar mt-1.5 {% if t.percent >= 50 %}bad{% elif t.percent >= 30 %}sun{% else %}ok{% endif %}"><span style="width:{{ t.percent|floatformat:"0u" }}%"></span></div>
     </div>
     {% empty %}
-    <div class="text-center py-8"><div class="text-5xl mb-2">📊</div><p class="muted text-sm">Birinchi test tugagach bu yerda eng ko'p xato qilingan mavzular chiqadi.</p></div>
+    <div class="empty !py-8"><span class="em">📊</span><p>Birinchi test tugagach bu yerda eng ko'p xato qilingan mavzular chiqadi.</p></div>
     {% endfor %}
+  </section>
+</div>
+
+<div class="grid lg:grid-cols-5 gap-6 mt-6">
+  <!-- PCEP -->
+  <section class="hero p-6 lg:col-span-3">
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <div class="text-xs font-extrabold uppercase tracking-wider opacity-80">PCEP sertifikati · so'nggi 7 kun</div>
+        <h2 class="text-2xl font-extrabold mt-1">O'quvchilarning Python tayyorgarligi</h2>
+        <p class="opacity-85 text-sm mt-1 max-w-md">Bankda {{ pcep.questions }} ta savol. Jami {{ pcep.students }} nafar o'quvchi PCEP testlarini yechgan.</p>
+      </div>
+      <span class="glass p-2.5 hidden sm:block flex-none"><i data-lucide="code-xml" class="w-7 h-7"></i></span>
+    </div>
+    <div class="grid grid-cols-3 gap-3 mt-5">
+      <div class="glass p-3"><div class="text-2xl font-extrabold num">{{ pcep.week }}</div><div class="text-xs font-semibold opacity-85">yechilgan test</div></div>
+      <div class="glass p-3"><div class="text-2xl font-extrabold num">{{ pcep.week_students }}</div><div class="text-xs font-semibold opacity-85">faol o'quvchi</div></div>
+      <div class="glass p-3"><div class="text-2xl font-extrabold num">{% if pcep.avg is not None %}{{ pcep.avg }}%{% else %}—{% endif %}</div><div class="text-xs font-semibold opacity-85">o'rtacha natija</div></div>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-5">
+      <a href="{% url 'pcep:panel' %}" class="btn-3d btn-white sm"><i data-lucide="gauge" class="w-4 h-4"></i> Natijalarni ko'rish</a>
+      <a href="{% url 'pcep:manage' %}" class="btn-3d btn-glass sm"><i data-lucide="file-code-2" class="w-4 h-4"></i> Savollar</a>
+    </div>
+  </section>
+
+  <!-- tezkor amallar -->
+  <section class="card p-5 lg:col-span-2">
+    <h2 class="section-title mb-3"><i data-lucide="zap" class="w-5 h-5 text-sun-dark"></i> Tezkor amallar</h2>
+    <div class="grid gap-1">
+      <a href="{% url 'question_import' %}" class="flex items-center gap-3 p-2.5 -mx-1 rounded-xl hover:bg-soft"><span class="icon-chip sm ic-ok"><i data-lucide="file-spreadsheet"></i></span><span class="flex-1 font-semibold text-sm">Excel'dan savollar yuklash</span><i data-lucide="chevron-right" class="w-4 h-4 muted"></i></a>
+      <a href="{% url 'set_generate' %}" class="flex items-center gap-3 p-2.5 -mx-1 rounded-xl hover:bg-soft"><span class="icon-chip sm ic-brand"><i data-lucide="layers"></i></span><span class="flex-1 font-semibold text-sm">Test to'plami yaratish</span><i data-lucide="chevron-right" class="w-4 h-4 muted"></i></a>
+      <a href="{% url 'classes' %}" class="flex items-center gap-3 p-2.5 -mx-1 rounded-xl hover:bg-soft"><span class="icon-chip sm ic-sky"><i data-lucide="key-round"></i></span><span class="flex-1 font-semibold text-sm">Sinf kodlari</span><i data-lucide="chevron-right" class="w-4 h-4 muted"></i></a>
+      <a href="{% url 'class_analysis' %}" class="flex items-center gap-3 p-2.5 -mx-1 rounded-xl hover:bg-soft"><span class="icon-chip sm ic-pink"><i data-lucide="chart-column"></i></span><span class="flex-1 font-semibold text-sm">Sinf tahlili</span><i data-lucide="chevron-right" class="w-4 h-4 muted"></i></a>
+    </div>
   </section>
 </div>
 
 {% if not cards.questions %}
-<div class="card p-8 text-center mt-6">
-  <div class="text-6xl mb-2">📚</div><p class="font-extrabold text-lg">Hali savol yo'q — birinchisini qo'shing</p>
+<div class="card empty mt-6">
+  <span class="em">📚</span><h3>Hali savol yo'q — birinchisini qo'shing</h3>
   <div class="flex justify-center gap-3 mt-4"><a href="{% url 'question_create' %}" class="btn-3d btn-brand sm">+ Savol qo'shish</a><a href="{% url 'question_import' %}" class="btn-3d btn-ghost sm">Excel import</a></div>
 </div>
 {% endif %}

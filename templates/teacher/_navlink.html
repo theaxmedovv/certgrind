@@ -1,0 +1,4 @@
+{% load ui %}{# Yon menyu havolasi. Parametrlar: href, icon (lucide), label, pat (faol sahifa naqshlari), badge (ixtiyoriy) #}
+<a href="{{ href }}" class="t-link {% active pat %}" :class="collapsed && !mobile && 'lg:justify-center lg:px-0'" title="{{ label }}"{% if target %} target="{{ target }}"{% endif %}>
+  <i data-lucide="{{ icon }}"></i><span class="truncate" x-show="!collapsed || mobile">{{ label }}</span>{% if badge %}<span class="badge" :class="collapsed && !mobile && 'lg:absolute lg:top-0.5 lg:right-1.5'">{{ badge }}</span>{% endif %}
+</a>

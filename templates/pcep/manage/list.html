@@ -1,0 +1,71 @@
+{% extends "teacher/base.html" %}
+{% block title %}PCEP savollari — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head !mb-3">
+  <div>
+    <div class="eyebrow">PCEP sertifikati</div>
+    <h1>PCEP savollari</h1>
+    <p>Jami {{ total }} ta savol. Bitta-bitta qo'shish, tahrirlash yoki Excel orqali ko'plab yuklash.</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'pcep:manage_export' %}{% if export_qs %}?{{ export_qs }}{% endif %}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Excel'ga yuklab olish</a>
+    <a href="{% url 'pcep:manage_template' %}" class="btn-3d btn-ghost sm"><i data-lucide="file-down" class="w-4 h-4"></i> Shablon</a>
+    <a href="{% url 'pcep:manage_new_choose' %}" class="btn-3d btn-brand sm"><i data-lucide="plus" class="w-4 h-4"></i> Yangi savol</a>
+  </div>
+</div>
+{% include "pcep/manage/_tabs.html" %}
+
+<form method="get" class="card p-3 mb-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-2 text-sm">
+  <input name="q" value="{{ f.q }}" placeholder="Matn, kod, № yoki #id bo'yicha qidirish" class="input lg:col-span-2" aria-label="Qidirish">
+  <select name="sort" class="input" aria-label="Tartib">{% for k, label in sorts.items %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="type" class="input" aria-label="Tur"><option value="">Barcha turlar</option>{% for k, label in types %}<option value="{{ k }}" {% if f.type == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="bank" class="input" aria-label="Bank"><option value="">Barcha banklar</option>{% for k, label in banks %}<option value="{{ k }}" {% if f.bank == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="module" class="input" aria-label="Modul"><option value="">Barcha modullar</option>{% for n in "1234" %}<option value="{{ n }}" {% if f.module == n %}selected{% endif %}>{{ n }}-modul</option>{% endfor %}</select>
+  <select name="section" class="input" aria-label="Bo'lim"><option value="">Barcha bo'limlar</option>{% for k, label in sections %}<option value="{{ k }}" {% if f.section == k %}selected{% endif %}>{{ k }} {{ label }}</option>{% endfor %}</select>
+  <select name="review" class="input" aria-label="Tekshirish kerak"><option value="">Tekshirish: hammasi</option><option value="1" {% if f.review == "1" %}selected{% endif %}>Tekshirish kerak</option><option value="0" {% if f.review == "0" %}selected{% endif %}>Kerak emas</option></select>
+  <select name="verified" class="input" aria-label="Tekshirilgan"><option value="">Tekshirilgan: hammasi</option><option value="1" {% if f.verified == "1" %}selected{% endif %}>Tekshirilgan</option><option value="0" {% if f.verified == "0" %}selected{% endif %}>Tekshirilmagan</option></select>
+  <div class="flex gap-2 lg:col-span-4"><button class="btn-3d btn-brand sm">Qidirish</button><a href="{% url 'pcep:manage' %}" class="btn-3d btn-ghost sm">Tozalash</a></div>
+</form>
+
+<div class="card overflow-hidden">
+  <div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead class="bg-line/40 text-left text-xs uppercase muted"><tr>
+      <th class="p-2">Bank / №</th><th class="p-2">Tur</th><th class="p-2">Savol</th><th class="p-2">Bo'lim</th><th class="p-2">Holat</th><th class="p-2 text-right">Amallar</th>
+    </tr></thead>
+    {% for r in rows %}
+      {% with q=r.q %}
+      <tbody x-data="{ open: false }">
+      <tr class="border-t border-line align-top">
+        <td class="p-2 whitespace-nowrap"><div class="font-bold">{% if q.module %}{{ q.module.number }}-modul{% else %}{{ q.get_bank_display }}{% endif %} № {{ q.source_ref }}</div><div class="text-xs muted">#{{ q.pk }}</div></td>
+        <td class="p-2 whitespace-nowrap">{{ q.get_question_type_display }}</td>
+        <td class="p-2 min-w-[16rem]"><button type="button" class="text-left hover:text-brand" @click="open = !open">{{ q.text|truncatechars:110 }}</button></td>
+        <td class="p-2 whitespace-nowrap">{{ q.section|default:"—" }}</td>
+        <td class="p-2 whitespace-nowrap text-xs space-x-1">
+          {% if q.verified %}<span title="Tekshirilgan">✓</span>{% endif %}
+          {% if q.needs_review %}<span title="Tekshirish kerak">⚠</span>{% endif %}
+          {% if not r.has_uz %}<span class="muted" title="O'zbekcha tushuntirish yo'q">UZ yo'q</span>{% endif %}
+          {% if q.n_used %}<span class="muted" title="Urinishlarda ishlatilgan">{{ q.n_used }} marta</span>{% endif %}
+        </td>
+        <td class="p-2 text-right whitespace-nowrap">
+          <a href="{% url 'pcep:manage_edit' q.pk %}" class="inline-grid place-items-center w-9 h-9 rounded-xl hover:bg-brand/10 hover:text-brand" title="Tahrirlash" aria-label="Tahrirlash"><i data-lucide="pencil" class="w-4 h-4"></i></a>
+          <a href="{% url 'pcep:manage_copy' q.pk %}" class="inline-grid place-items-center w-9 h-9 rounded-xl hover:bg-brand/10 hover:text-brand" title="Nusxa asosida yangi savol" aria-label="Nusxa"><i data-lucide="copy" class="w-4 h-4"></i></a>
+          <a href="{% url 'pcep:manage_delete' q.pk %}" class="inline-grid place-items-center w-9 h-9 rounded-xl text-bad-dark dark:text-bad hover:bg-bad/10" title="O'chirish" aria-label="O'chirish"><i data-lucide="trash-2" class="w-4 h-4"></i></a>
+        </td>
+      </tr>
+      <tr x-show="open" x-cloak class="border-t border-line bg-line/20"><td colspan="6" class="p-3">{% include "pcep/manage/_preview.html" with p=r.preview %}</td></tr>
+      </tbody>
+      {% endwith %}
+    {% empty %}
+      <tbody><tr><td colspan="6" class="p-8 text-center muted">Hech narsa topilmadi.</td></tr></tbody>
+    {% endfor %}
+  </table></div>
+</div>
+
+{% if page.paginator.num_pages > 1 %}
+<div class="flex items-center justify-center gap-3 mt-4 text-sm">
+  {% if page.has_previous %}<a class="btn-3d btn-ghost sm" href="?{{ keep_qs }}{% if keep_qs %}&{% endif %}page={{ page.previous_page_number }}">← Oldingi</a>{% endif %}
+  <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn-3d btn-ghost sm" href="?{{ keep_qs }}{% if keep_qs %}&{% endif %}page={{ page.next_page_number }}">Keyingi →</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -206,15 +206,20 @@ def test_interactive_correct_answers_not_sent_to_browser(client):
 
 
 @pytest.mark.django_db
-def test_import_produces_37_interactive_questions():
+def test_import_applies_interactive_data():
+    """Savollar soni qattiq yozilmaydi: JSON fayllardan hisoblanadi."""
     from pathlib import Path
     data = Path(__file__).resolve().parent / "data"
+    unique = {fingerprint(i.get("bank", "module"), i["text"], i.get("code", ""))
+              for f in data.glob("*.json") if f.name != "interactive.json" for i in json.loads(f.read_text(encoding="utf-8"))}
     call_command("import_pcep", str(data))
     call_command("import_pcep", str(data))     # qayta import — takror yaratmasligi kerak
+    assert PcepQuestion.objects.count() == len(unique)
+    inter_defs = json.loads((data / "interactive.json").read_text(encoding="utf-8"))
     inter = PcepQuestion.objects.filter(question_type__in=PcepQuestion.INTERACTIVE)
-    assert inter.count() == 37
-    assert dict(sorted({t: inter.filter(question_type=t).count() for t in PcepQuestion.INTERACTIVE}.items())) == {
-        "categorize": 1, "code_gap": 28, "match": 4, "order": 4}
-    assert PcepOption.objects.filter(question__in=inter).count() == 0       # eski noto'g'ri variantlar o'chirilgan
-    assert not inter.filter(verified=False).exists()                         # hammasi tekshiruvdan o'tgan
-    assert PcepQuestion.objects.count() == 122
+    assert inter.count() >= len(inter_defs)                                   # har bir noyob + nusxalari
+    for d in inter_defs:                                                      # har biri o'z turida turibdi
+        q = PcepQuestion.objects.get(bank=d["bank"], source_ref=d["ref"], **({"module__number": d["module"]} if d["bank"] == "module" else {}))
+        assert q.question_type == d["type"] and q.interaction == d["interaction"]
+    assert PcepOption.objects.filter(question__in=inter).count() == 0         # eski noto'g'ri variantlar o'chirilgan
+    assert not inter.filter(verified=False).exists()                          # hammasi tekshiruvdan o'tgan

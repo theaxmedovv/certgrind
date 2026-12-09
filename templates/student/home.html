@@ -1,78 +1,137 @@
-{% extends "base.html" %}
-{% block title %}Bilimdon{% endblock %}
-{% block body_class %}bg-student-anim kid{% endblock %}
-{% block body %}
-<div class="floaters" aria-hidden="true">
-  {% for s in "★✦◆●★▲■✦" %}<span style="left:{% widthratio forloop.counter 9 100 %}%;top:{% widthratio forloop.counter0 6 80 %}%;animation-delay:-{{ forloop.counter }}s">{{ s }}</span>{% endfor %}
-</div>
-<div class="relative z-10 min-h-screen p-4 sm:p-6 page-in" x-data="homeJoin()" x-cloak>
+{% extends "student/base.html" %}
+{% block title %}Bosh sahifa — Bilimdon{% endblock %}
+{% block content %}
+<div x-data="homeJoin()" class="space-y-6 sm:space-y-8">
   {% csrf_token %}
-  <div class="max-w-4xl mx-auto">
-    <header class="flex items-center gap-3 mb-6">
-      <a href="{% url 'student_profile' %}" class="flex items-center gap-3 min-w-0 group">
-        {% include "students/_icon.html" with color=student.color cls="w-14 h-14 ring-4 ring-white/60" %}
-        <div class="leading-tight min-w-0">
-          <div class="font-kid font-extrabold text-2xl truncate group-hover:underline">{{ student.first_name }} {{ student.last_name }}</div>
-          <div class="text-sm opacity-80 font-bold">{{ student.school_class.name }} sinf</div>
+
+  <!-- ============ salomlashish ============ -->
+  <section class="hero p-6 sm:p-8">
+    <div class="flex flex-col lg:flex-row lg:items-center gap-6 lg:gap-10">
+      <div class="flex-1 min-w-0">
+        <span class="glass inline-flex items-center gap-2 px-3 py-1 text-sm font-extrabold">{{ greeting_emoji }} {{ greeting }}</span>
+        <h1 class="font-kid font-extrabold text-3xl sm:text-[2.6rem] mt-3 leading-tight">Salom, {{ student.first_name }}!</h1>
+        <p class="font-bold opacity-90 mt-1">{{ student.school_class.name }} sinf · Bugun bilimingni yana bir pog'onaga ko'taramizmi? 🚀</p>
+        <div class="flex flex-wrap gap-3 mt-6">
+          {% if live %}
+          <a href="/play/" class="btn-3d btn-sun" @click="resume('{{ live.session_token }}')"><i data-lucide="play" class="w-5 h-5"></i> O'yinga qaytish</a>
+          {% elif practice_enabled %}
+          <a href="{% url 'practice' %}" class="btn-3d btn-sun"><i data-lucide="notebook-pen" class="w-5 h-5"></i> Mashq qilish</a>
+          {% endif %}
+          <a href="{% url 'pcep:home' %}" class="btn-3d btn-white"><i data-lucide="code-xml" class="w-5 h-5"></i> PCEP tayyorgarlik</a>
         </div>
-      </a>
-      <form method="post" action="{% url 'student_logout' %}" class="ml-auto">{% csrf_token %}
-        <button class="btn-3d btn-glass sm">Chiqish</button>
-      </form>
-    </header>
-
-    <div class="grid gap-5 sm:grid-cols-2">
-
-      <!-- 🎮 GURUH O'YINI -->
-      <div class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 {% if not open_room and not live %}opacity-80{% endif %}">
-        <div class="flex items-center gap-3"><span class="text-5xl">🎮</span>
-          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">Guruh o'yini</h2>
-            <p class="text-sm text-slate-500 font-semibold">O'qituvchi ochgan xonaga qo'shil</p></div></div>
-        {% if live %}
-        <a href="/play/" class="btn-3d btn-ok" @click="resume('{{ live.session_token }}')">▶ «{{ live.room.name }}» ga qaytish</a>
-        {% endif %}
-        {% if open_room %}
-        <form @submit.prevent="join" class="space-y-2">
-          <input x-model="code" inputmode="numeric" maxlength="6" placeholder="Xona raqami" autocomplete="off" aria-label="Xona raqami"
-                 class="w-full border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-center text-2xl tracking-widest font-kid font-extrabold focus:border-brand outline-none">
-          <input x-model="password" type="password" placeholder="Xona paroli" autocomplete="off" aria-label="Xona paroli"
-                 class="w-full border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-center text-lg font-bold focus:border-brand outline-none">
-          <p x-show="error" class="text-bad-dark font-bold text-sm text-center" x-text="error"></p>
-          <button class="btn-3d btn-brand w-full" :disabled="busy">Qo'shilish →</button>
-        </form>
-        {% else %}
-        <p class="text-sm font-bold text-slate-500 bg-slate-100 rounded-2xl p-3 text-center">Hozir o'qituvchi ochgan xona yo'q. Xona ochilganda shu yerdan qo'shilasan.</p>
-        {% endif %}
       </div>
-
-      <!-- 📝 MASHQ TESTI -->
-      <a href="{% if practice_enabled %}{% url 'practice' %}{% else %}#{% endif %}" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 {% if practice_enabled %}hover:-translate-y-1 transition{% else %}opacity-60 cursor-not-allowed{% endif %}">
-        <div class="flex items-center gap-3"><span class="text-5xl">📝</span>
-          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">Mashq testi</h2>
-            <p class="text-sm text-slate-500 font-semibold">O'zing, istalgan vaqt, yolg'iz yech</p></div></div>
-        <p class="text-sm font-semibold text-slate-600">{% if practice_enabled %}Mavzularni tanla, savollar sonini belgila va bilimingni sina.{% else %}O'qituvchi sinfing uchun mashq testini hozircha o'chirib qo'ygan.{% endif %}</p>
-        <span class="btn-3d btn-sun mt-auto">{% if practice_enabled %}Mashq qilish →{% else %}Yopiq{% endif %}</span>
-      </a>
-
-      <!-- 🐍 PCEP -->
-      <a href="{% url 'pcep:home' %}" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 hover:-translate-y-1 transition">
-        <div class="flex items-center gap-3"><span class="text-5xl">🐍</span>
-          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">PCEP</h2>
-            <p class="text-sm text-slate-500 font-semibold">Tayyorgarlik bo'limi</p></div></div>
-        <p class="text-sm font-semibold text-slate-600">Modullar va aralash test. Urinishlaring profilingda saqlanadi.</p>
-        <span class="btn-3d btn-ice mt-auto">Boshlash →</span>
-      </a>
-
-      <!-- 📊 STATISTIKAM -->
-      <a href="{% url 'student_stats' %}" class="bg-white text-slate-800 rounded-3xl shadow-2xl p-5 flex flex-col gap-3 hover:-translate-y-1 transition">
-        <div class="flex items-center gap-3"><span class="text-5xl">📊</span>
-          <div><h2 class="font-kid font-extrabold text-2xl leading-tight">Statistikam</h2>
-            <p class="text-sm text-slate-500 font-semibold">Kuchli va zaif tomonlaring</p></div></div>
-        <p class="text-sm font-semibold text-slate-600">Qaysi mavzularni yaxshi bilasan, qaysilarini takrorlash kerak — hammasi shu yerda.</p>
-        <span class="btn-3d btn-ok mt-auto">Ko'rish →</span>
-      </a>
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3 lg:w-[23rem] flex-none">
+        <div class="glass p-3 sm:p-4 text-center"><div class="font-kid font-extrabold text-3xl sm:text-4xl num leading-none" x-countup="{{ summary.count }}">0</div><div class="text-[11px] sm:text-xs font-extrabold opacity-85 mt-1.5">Yechilgan test</div></div>
+        <div class="glass p-3 sm:p-4 text-center"><div class="font-kid font-extrabold text-3xl sm:text-4xl num leading-none"><span x-countup="{{ summary.average }}">0</span>%</div><div class="text-[11px] sm:text-xs font-extrabold opacity-85 mt-1.5">O'rtacha natija</div></div>
+        <div class="glass p-3 sm:p-4 text-center"><div class="font-kid font-extrabold text-3xl sm:text-4xl num leading-none"><span x-countup="{{ summary.best }}">0</span>%</div><div class="text-[11px] sm:text-xs font-extrabold opacity-85 mt-1.5">Eng yaxshi</div></div>
+      </div>
     </div>
+  </section>
+
+  {% if live %}
+  <a href="/play/" @click="resume('{{ live.session_token }}')" class="card card-hover p-4 flex items-center gap-4 border-ok/50">
+    <span class="icon-chip solid ic-ok"><i data-lucide="gamepad-2"></i></span>
+    <span class="flex-1 min-w-0"><span class="flex items-center gap-2 font-extrabold"><span class="live-dot"></span> Jonli o'yin davom etmoqda</span>
+      <span class="block text-sm muted font-bold truncate">«{{ live.room.name }}» — qaytish uchun bosing</span></span>
+    <i data-lucide="chevron-right" class="w-5 h-5 muted"></i>
+  </a>
+  {% endif %}
+
+  <!-- ============ bo'limlar ============ -->
+  <div class="grid gap-5 md:grid-cols-2 stagger">
+
+    <!-- Python darslari (ikki ustun kengligida) -->
+    <a href="{% if lessons.next %}{% url 'lessons:detail' lessons.next.slug %}{% else %}{% url 'lessons:index' %}{% endif %}" class="feature md:col-span-2" style="--ic: var(--c-pink)">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+        <div class="flex items-start gap-4 flex-1 min-w-0">
+          <span class="icon-chip lg solid ic-pink"><i data-lucide="book-open"></i></span>
+          <div class="min-w-0">
+            <h2>Python darslari</h2>
+            <p class="text-sm font-bold muted">{{ lessons.total }} ta dars: misollar, kodni ishga tushirish, test va mashqlar</p>
+            <p class="text-sm font-semibold mt-2">{% if lessons.next %}{% if lessons.started %}Davom ettiramiz{% else %}Boshlaymiz{% endif %}: <b>{{ lessons.next.number }}-dars · {{ lessons.next.title }}</b>{% else %}Barcha darslar tugatildi — barakalla! 🏆{% endif %}</p>
+          </div>
+        </div>
+        <div class="sm:w-60 flex-none">
+          <div class="flex justify-between text-xs font-extrabold muted mb-1.5"><span>Jarayon</span><span class="num">{{ lessons.done }}/{{ lessons.total }}</span></div>
+          <div class="bar"><span style="width: {{ lessons.pct|floatformat:"0u" }}%; background: rgb(var(--c-pink))"></span></div>
+          <span class="mt-3 inline-flex items-center gap-1.5 font-extrabold text-pink-600 dark:text-pink-400">{% if lessons.started %}Davom ettirish{% else %}Boshlash{% endif %} <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+        </div>
+      </div>
+    </a>
+
+    <!-- Guruh o'yini -->
+    <div class="feature" style="--ic: var(--c-brand)">
+      <div class="flex items-start gap-4">
+        <span class="icon-chip lg solid ic-brand"><i data-lucide="gamepad-2"></i></span>
+        <div class="min-w-0"><h2>Guruh o'yini</h2><p class="text-sm font-bold muted">O'qituvchi ochgan xonaga qo'shil va sinfdoshlaring bilan bellash</p></div>
+      </div>
+      {% if open_room %}
+      <form @submit.prevent="join" class="grid sm:grid-cols-[1fr_1fr_auto] gap-2 mt-auto">
+        <input x-model="code" inputmode="numeric" maxlength="6" placeholder="Xona raqami" autocomplete="off" aria-label="Xona raqami"
+               class="input !rounded-2xl text-center text-xl tracking-[.3em] font-kid font-extrabold">
+        <input x-model="password" type="password" placeholder="Parol" autocomplete="off" aria-label="Xona paroli"
+               class="input !rounded-2xl text-center text-lg font-bold">
+        <button class="btn-3d btn-brand" :disabled="busy"><span x-show="!busy">Qo'shilish</span><span x-show="busy" x-cloak>...</span></button>
+        <p x-show="error" x-cloak class="sm:col-span-3 text-bad-dark dark:text-bad font-bold text-sm" x-text="error"></p>
+      </form>
+      {% else %}
+      <p class="mt-auto text-sm font-bold muted bg-soft rounded-2xl p-3 flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 flex-none"></i> Hozir ochiq xona yo'q. O'qituvchi xona ochganda shu yerdan qo'shilasan.</p>
+      {% endif %}
+    </div>
+
+    <!-- Mashq testi -->
+    <a href="{% if practice_enabled %}{% url 'practice' %}{% else %}#{% endif %}" class="feature {% if not practice_enabled %}locked pointer-events-none{% endif %}" style="--ic: 217 150 0">
+      <div class="flex items-start gap-4">
+        <span class="icon-chip lg solid ic-sun"><i data-lucide="notebook-pen"></i></span>
+        <div class="min-w-0"><h2>Mashq testi</h2><p class="text-sm font-bold muted">O'zing, istalgan vaqtda, o'z tezligingda</p></div>
+      </div>
+      <p class="text-sm font-semibold">{% if practice_enabled %}Mavzularni tanla, savollar sonini belgila va bilimingni sina. Zaif mavzularing bo'yicha alohida mashq ham bor.{% else %}O'qituvchi sinfing uchun mashq testini hozircha o'chirib qo'ygan.{% endif %}</p>
+      <span class="mt-auto inline-flex items-center gap-1.5 font-extrabold text-sun-dark">{% if practice_enabled %}Mashq qilish <i data-lucide="arrow-right" class="w-4 h-4"></i>{% else %}<i data-lucide="lock" class="w-4 h-4"></i> Yopiq{% endif %}</span>
+    </a>
+
+    <!-- PCEP -->
+    <a href="{% url 'pcep:home' %}" class="feature" style="--ic: var(--c-sky)">
+      <div class="flex items-start gap-4">
+        <span class="icon-chip lg solid ic-sky"><i data-lucide="code-xml"></i></span>
+        <div class="min-w-0 flex-1"><h2>PCEP tayyorgarlik</h2><p class="text-sm font-bold muted">Python sertifikati: 4 modul, aralash test va imtihon rejimi</p></div>
+        <div class="ring sky {% if pcep.ready and pcep.ready.pct >= pcep.pass_percent %}ok{% endif %}" style="--p: {{ pcep.ready.pct|default:0|floatformat:"0u" }}" title="Imtihonga tayyorlik">
+          <span>{% if pcep.ready %}{{ pcep.ready.pct }}%{% else %}—{% endif %}</span>
+        </div>
+      </div>
+      <p class="text-sm font-semibold">{% if pcep.done %}{{ pcep.done }} ta test yechilgan.{% if pcep.ready %} Imtihonga tayyorlik — oxirgi aralash testlar o'rtachasi.{% endif %}{% else %}Modullardan boshla: har bir javobdan keyin batafsil tushuntirish bor.{% endif %}</p>
+      <span class="mt-auto inline-flex items-center gap-1.5 font-extrabold text-sky-600 dark:text-sky-400">Davom etish <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+    </a>
+
+    <!-- Statistikam -->
+    <a href="{% url 'student_stats' %}" class="feature" style="--ic: 22 163 74">
+      <div class="flex items-start gap-4">
+        <span class="icon-chip lg solid ic-ok"><i data-lucide="chart-no-axes-column"></i></span>
+        <div class="min-w-0"><h2>Statistikam</h2><p class="text-sm font-bold muted">Kuchli va zaif tomonlaring bir qarashda</p></div>
+      </div>
+      <p class="text-sm font-semibold">Qaysi mavzularni yaxshi bilasan, qaysilarini takrorlash kerak — guruh o'yinlari, mashq va PCEP bo'yicha.</p>
+      <span class="mt-auto inline-flex items-center gap-1.5 font-extrabold text-ok-dark dark:text-ok">Ko'rish <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+    </a>
   </div>
+
+  <!-- ============ so'nggi natijalar ============ -->
+  <section class="card p-5 sm:p-6">
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <h2 class="section-title"><i data-lucide="history" class="w-5 h-5 text-brand"></i> So'nggi natijalar</h2>
+      {% if recent %}<a href="{% url 'student_profile' %}" class="text-sm font-extrabold text-brand inline-flex items-center gap-1">Hammasi <i data-lucide="arrow-right" class="w-4 h-4"></i></a>{% endif %}
+    </div>
+    {% for r in recent %}
+    <div class="flex items-center gap-3 py-3 {% if not forloop.first %}border-t border-line{% endif %}">
+      <span class="icon-chip sm {% if r.kind == 'room' %}ic-brand{% elif r.kind == 'practice' %}ic-sun{% else %}ic-sky{% endif %}"><i data-lucide="{% if r.kind == 'room' %}gamepad-2{% elif r.kind == 'practice' %}notebook-pen{% else %}code-xml{% endif %}"></i></span>
+      <div class="flex-1 min-w-0">
+        <div class="font-extrabold truncate">{{ r.name }}</div>
+        <div class="text-xs muted font-bold">{{ r.kind_label }} · {{ r.date|date:"d.m.Y H:i" }}</div>
+      </div>
+      <span class="pill {% if r.percent >= 80 %}pill-ok{% elif r.percent >= 60 %}pill-sun{% else %}pill-bad{% endif %} num">{{ r.percent|floatformat:"-1" }}%</span>
+    </div>
+    {% empty %}
+    <div class="empty !py-6"><span class="em anim-bob">🌱</span><h3>Hali test yechilmagan</h3><p>Birinchi testni yech — natijalaring shu yerda paydo bo'ladi.</p></div>
+    {% endfor %}
+  </section>
 </div>
 
 <script>

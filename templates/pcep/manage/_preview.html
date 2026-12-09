@@ -1,0 +1,55 @@
+{# Savolning javob kaliti bilan ko'rinishi (o'qituvchi uchun). Kontekst: p = pcep.preview.describe(...) #}
+<div class="space-y-3 text-sm">
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    <span class="px-2 py-0.5 rounded-full bg-brand/15 text-brand-dark dark:text-brand font-bold">{{ p.type_label }}</span>
+    {% if p.section %}<span class="px-2 py-0.5 rounded-full bg-line/60 font-semibold">Bo'lim {{ p.section }}</span>{% endif %}
+    {% if p.verified %}<span class="px-2 py-0.5 rounded-full bg-ok/15 text-ok-dark dark:text-ok font-bold">✓ tekshirilgan</span>{% endif %}
+    {% if p.needs_review %}<span class="px-2 py-0.5 rounded-full bg-sun/30 font-bold">⚠ tekshirish kerak</span>{% endif %}
+  </div>
+  <div class="font-semibold whitespace-pre-wrap">{{ p.text }}</div>
+  {% if p.code %}<pre class="rounded-xl bg-[#f6f8fa] dark:bg-black/30 border border-line p-3 overflow-x-auto font-mono text-xs"><code>{{ p.code }}</code></pre>{% endif %}
+
+  {% if p.broken %}
+    <div class="rounded-xl bg-bad/10 border border-bad p-2 text-bad-dark dark:text-bad">Interaktiv ma'lumot tuzilmasi buzuq: ko'rsatib bo'lmadi.</div>
+  {% elif p.kind == "choice" %}
+    <ul class="space-y-1">
+      {% for o in p.options %}
+        <li class="flex items-start gap-2 rounded-xl border px-3 py-1.5 {% if o.correct %}border-ok bg-ok/10{% else %}border-line{% endif %}">
+          <span class="font-bold w-4">{% if o.correct %}✓{% else %}·{% endif %}</span><span class="whitespace-pre-wrap font-mono text-xs sm:text-sm">{{ o.text }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif p.kind == "match" %}
+    <div class="text-xs muted">O'quvchi blokni katakchaga sudraydi. To'g'ri moslik:</div>
+    <ul class="space-y-1">
+      {% for x in p.pairs %}<li class="flex flex-wrap items-center gap-2"><code class="px-2 py-0.5 rounded-lg bg-line/50 {% if x.is_code %}font-mono{% endif %}">{{ x.target }}</code><span>→</span><b class="px-2 py-0.5 rounded-lg bg-ok/15">{{ x.block }}</b></li>{% endfor %}
+    </ul>
+    {% if p.extra %}<div class="text-xs muted">Ortiqcha (chalg'ituvchi) bloklar: {{ p.extra|join:", " }}</div>{% endif %}
+  {% elif p.kind == "order" %}
+    <div class="text-xs muted">O'quvchiga aralashtirilgan holda ko'rsatiladi. To'g'ri tartib:</div>
+    <div class="text-xs font-bold muted">▲ {{ p.top }}</div>
+    <ol class="list-decimal pl-6 space-y-1">{% for x in p.order %}<li><b>{{ x }}</b></li>{% endfor %}</ol>
+    <div class="text-xs font-bold muted">▼ {{ p.bottom }}</div>
+  {% elif p.kind == "categorize" %}
+    <div class="grid sm:grid-cols-2 gap-2">
+      {% for g in p.groups %}
+        <div class="rounded-xl border border-line p-2"><div class="font-bold mb-1">{{ g.label }}</div>
+          <ul class="space-y-1">{% for i in g.items %}<li class="flex items-center gap-1"><code class="px-2 py-0.5 rounded-lg {% if i.prefilled %}bg-line/70{% else %}bg-ok/15{% endif %} {% if i.is_code %}font-mono{% endif %}">{{ i.text }}</code>{% if i.prefilled %}<span class="text-xs muted">🔒 oldindan joylangan</span>{% endif %}</li>{% endfor %}</ul>
+        </div>
+      {% endfor %}
+    </div>
+  {% elif p.kind == "code_gap" %}
+    <div class="text-xs muted">To'g'ri to'ldirilgan kod:</div>
+    <pre class="rounded-xl bg-[#f6f8fa] dark:bg-black/30 border border-ok p-3 overflow-x-auto font-mono text-xs"><code>{{ p.code_filled }}</code></pre>
+    <div class="flex flex-wrap gap-1">{% for b in p.blocks %}<code class="px-2 py-0.5 rounded-lg font-mono text-xs {% if b.used %}bg-ok/15{% else %}bg-line/60 line-through{% endif %}">{{ b.text }}</code>{% endfor %}</div>
+    <div class="text-xs muted">Chiziqli bloklar — ishlatilmaydi (chalg'ituvchi).</div>
+    {% if p.solution and p.solution != p.code_filled %}<div class="text-xs muted">To'g'ri kod (belgilangan): <code class="font-mono">{{ p.solution }}</code></div>{% endif %}
+    {% if p.result %}<div><b>Kutiladigan natija:</b> <code class="px-2 py-0.5 rounded bg-line/50 whitespace-pre">{{ p.result }}</code></div>{% endif %}
+  {% endif %}
+
+  {% if p.explanation %}
+    <div class="rounded-xl bg-brand/5 border border-line p-3 space-y-1">
+      {% for label, txt in p.explanation %}<div><b>{{ label }}:</b> <span class="whitespace-pre-wrap">{{ txt }}</span></div>{% endfor %}
+    </div>
+  {% else %}<div class="text-xs muted">O'zbekcha tushuntirish kiritilmagan: o'quvchi sharhida «tushuntirish hali yo'q» deb chiqadi.</div>{% endif %}
+</div>

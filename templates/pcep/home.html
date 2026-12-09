@@ -1,100 +1,148 @@
-{% extends "base.html" %}
-{% block title %}PCEP tayyorgarlik{% endblock %}
-{% block body_class %}bg-surface text-ink{% endblock %}
-{% block head %}
-<style>
-  .ring { --p: 0; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none;
-    background: conic-gradient(rgb(var(--c-ok)) calc(var(--p) * 1%), rgb(var(--c-line)) 0); }
-  .ring > span { width: 50px; height: 50px; border-radius: 50%; background: rgb(var(--c-card)); display: grid; place-items: center; font-weight: 800; font-size: .8rem; }
-  .ring.low { background: conic-gradient(rgb(var(--c-sun)) calc(var(--p) * 1%), rgb(var(--c-line)) 0); }
-</style>
-{% endblock %}
-{% block body %}
-<div x-data="{ open:false, kind:'', title:'', size:30, timed:false, exam:false, forced:false,
-               pick(k,t,forced){ this.kind=k; this.title=t; this.forced=!!forced; this.timed=!!forced; this.open=true; } }"
-     class="max-w-5xl mx-auto p-4 sm:p-6 page-in">
-  <a href="/" class="text-sm text-muted hover:underline">← Bosh sahifa</a>
-  <h1 class="font-kid font-extrabold text-3xl sm:text-4xl mt-2">🐍 PCEP-30-02 tayyorgarlik</h1>
-  <p class="text-muted mt-1">O'z tezligingizda mashq qiling. Javoblar test tugagach tekshiriladi va tushuntiriladi. <a href="{% url 'pcep:stats' %}" class="underline font-semibold">📊 Statistika</a></p>
+{% extends base_template|default:"student/base.html" %}
+{% block title %}PCEP tayyorgarlik — Bilimdon{% endblock %}
+{% block content %}
+<div x-data="{ open:false, kind:'', title:'', size:30, timed:false, forced:false,
+               pick(k,t,forced){ this.kind=k; this.title=t; this.forced=!!forced; this.timed=!!forced; this.open=true; } }">
 
-  <h2 class="font-kid font-bold text-xl mt-8 mb-3">Modullar</h2>
-  <div class="grid gap-4 sm:grid-cols-2">
-    {% for x in modules %}
-    <div class="bg-card border border-line rounded-2xl p-4 flex gap-4 items-center shadow-sm">
-      {% if x.st %}
-      <div class="ring {% if x.st.last < 70 %}low{% endif %}" style="--p: {{ x.st.last }}"><span>{{ x.st.last }}%</span></div>
-      {% else %}
-      <div class="ring"><span class="text-muted">—</span></div>
-      {% endif %}
-      <div class="flex-1 min-w-0">
-        <div class="font-extrabold">{{ x.m.number }}-modul</div>
-        <div class="text-sm text-muted leading-snug">{{ x.m.title }}</div>
-        <div class="text-xs text-muted mt-1">Imtihonda {{ x.m.exam_weight }}% · {{ x.n }} ta savol{% if x.st %} · eng yaxshi {{ x.st.best }}%{% endif %}</div>
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Python Institute · PCEP-30-02</div>
+      <h1 class="{% if not as_teacher %}font-kid{% endif %}">PCEP sertifikatiga tayyorgarlik</h1>
+      <p class="font-semibold">O'z tezligingda mashq qil. Javoblar test tugagach tekshiriladi va o'zbekcha tushuntiriladi.</p>
+    </div>
+    <a href="{% url 'pcep:stats' %}" class="btn-3d btn-ghost sm"><i data-lucide="chart-line" class="w-4 h-4"></i> Statistikam</a>
+  </div>
+
+  {% if as_teacher %}
+  <div class="card p-4 mb-5 flex flex-wrap items-center gap-3 border-sky-300/60">
+    <span class="icon-chip sm ic-sky"><i data-lucide="info"></i></span>
+    <p class="flex-1 min-w-[14rem] text-sm font-semibold">Siz o'qituvchi sifatida sinab ko'ryapsiz: o'quvchilar shu sahifani ko'radi. Natijalaringiz o'quvchilar statistikasiga qo'shilmaydi.</p>
+    <a href="{% url 'pcep:panel' %}" class="btn-3d btn-ghost sm">O'quvchilar natijalari</a>
+  </div>
+  {% endif %}
+
+  {% if resume %}
+  <a href="{% url 'pcep:attempt' resume.id %}" class="card card-hover p-4 mb-5 flex items-center gap-4 border-sun/70">
+    <span class="icon-chip solid ic-sun"><i data-lucide="hourglass"></i></span>
+    <span class="flex-1 min-w-0"><span class="block font-extrabold">Tugallanmagan test bor</span>
+      <span class="block text-sm muted font-semibold truncate">{% if resume.mode == "module" and resume.module %}{{ resume.module.number }}-modul testi{% else %}{{ resume.get_mode_display }}{% endif %} · {{ resume.total }} ta savol · {{ resume.started_at|date:"d.m H:i" }}</span></span>
+    <span class="btn-3d btn-sun sm">Davom ettirish</span>
+  </a>
+  {% endif %}
+
+  <!-- ============ imtihonga tayyorlik ============ -->
+  <section class="hero p-6 sm:p-8 mb-8">
+    <div class="flex flex-col md:flex-row md:items-center gap-6 md:gap-10">
+      <div class="ring xl on-dark mx-auto md:mx-0" style="--p: {{ ready.pct|default:0|floatformat:"0u" }}" aria-label="Imtihonga tayyorlik">
+        <span class="font-kid">{% if ready %}{{ ready.pct }}%{% else %}—{% endif %}</span>
       </div>
-      <button type="button" class="btn-3d btn-brand sm" @click="pick('{{ x.m.number }}', '{{ x.m.number }}-modul')">Boshlash</button>
+      <div class="flex-1 min-w-0 text-center md:text-left">
+        <div class="text-sm font-extrabold uppercase tracking-wider opacity-80">Imtihonga tayyorlik</div>
+        <h2 class="font-kid font-extrabold text-2xl sm:text-3xl mt-1 leading-tight">
+          {% if not ready %}Hali hisoblanmagan — birinchi aralash testni yech
+          {% elif ready.pct > pass_percent %}Zo'r! Imtihonga tayyor ko'rinasan 🎉
+          {% else %}O'tish bali {{ pass_percent }}% — yana biroz mashq kerak 💪{% endif %}
+        </h2>
+        <p class="font-semibold opacity-90 mt-2">Oxirgi {{ ready.n|default:3 }} ta aralash test yoki imtihon natijasining o'rtachasi. Haqiqiy imtihon: {{ exam.total }} ta savol, {{ exam.minutes }} daqiqa, o'tish bali {{ pass_percent }}%.</p>
+        <div class="flex flex-wrap justify-center md:justify-start gap-3 mt-5">
+          <form method="post" action="{% url 'pcep:start' 'exam' %}" onsubmit="return confirm('Imtihon rejimi: {{ exam.total }} ta savol, {{ exam.minutes }} daqiqa. Boshlaymizmi?')">{% csrf_token %}
+            <button class="btn-3d btn-sun"><i data-lucide="graduation-cap" class="w-5 h-5"></i> Imtihon rejimi</button></form>
+          <button type="button" class="btn-3d btn-white" @click="pick('mixed', 'Aralash test')"><i data-lucide="shuffle" class="w-5 h-5"></i> Aralash test</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 md:grid-cols-1 gap-2.5 md:w-40 flex-none">
+        <div class="glass p-3 text-center"><div class="font-kid font-extrabold text-2xl num">{{ done_n }}</div><div class="text-[11px] font-extrabold opacity-85">yechilgan test</div></div>
+        <div class="glass p-3 text-center"><div class="font-kid font-extrabold text-2xl num">{% if overall %}{{ overall.best }}%{% else %}—{% endif %}</div><div class="text-[11px] font-extrabold opacity-85">eng yaxshi natija</div></div>
+        <div class="glass p-3 text-center"><div class="font-kid font-extrabold text-2xl num">{{ mixed_n }}</div><div class="text-[11px] font-extrabold opacity-85">modul savollari</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ modullar ============ -->
+  <div class="flex items-end justify-between gap-3 mb-3">
+    <h2 class="section-title"><i data-lucide="blocks" class="w-5 h-5 text-brand"></i> Modullar</h2>
+    <span class="text-xs muted font-bold">Halqa — oxirgi natija</span>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-2 stagger">
+    {% for x in modules %}
+    <div class="card card-hover p-4 sm:p-5 flex gap-4 items-center">
+      <div class="ring {% if x.st %}{% if x.st.last >= pass_percent %}ok{% else %}sun{% endif %}{% endif %}" style="--p: {{ x.st.last|default:0|floatformat:"0u" }}">
+        <span>{% if x.st %}{{ x.st.last }}%{% else %}<span class="muted">{{ x.m.number }}</span>{% endif %}</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="font-extrabold text-lg leading-tight">{{ x.m.number }}-modul</div>
+        <div class="text-sm muted font-semibold leading-snug line-clamp-2">{{ x.m.title }}</div>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <span class="pill pill-brand">Imtihonda {{ x.m.exam_weight }}%</span>
+          <span class="pill pill-gray">{{ x.n }} savol</span>
+          {% if x.st %}<span class="pill pill-ok">eng yaxshi {{ x.st.best }}%</span>{% endif %}
+        </div>
+      </div>
+      <button type="button" class="btn-3d btn-brand sm" @click="pick('{{ x.m.number }}', '{{ x.m.number }}-modul')" aria-label="{{ x.m.number }}-modulni boshlash"><i data-lucide="play" class="w-4 h-4"></i><span class="hidden sm:inline">Boshlash</span></button>
     </div>
     {% endfor %}
   </div>
 
-  <div class="mt-4 rounded-2xl border-2 border-dashed border-brand/50 bg-brand/5 p-4 flex gap-4 items-center">
-    {% if mixed_st %}
-    <div class="ring {% if mixed_st.last < 70 %}low{% endif %}" style="--p: {{ mixed_st.last }}"><span>{{ mixed_st.last }}%</span></div>
-    {% else %}<div class="ring"><span class="text-2xl">🎲</span></div>{% endif %}
-    <div class="flex-1">
-      <div class="font-extrabold text-lg">🎲 Aralash test</div>
-      <div class="text-sm text-muted">4 ta moduldan imtihon nisbatida (5 / 9 / 8 / 8 ta savol, 30 tada).{% if mixed_st %} Eng yaxshi: {{ mixed_st.best }}%.{% endif %}</div>
+  <div class="mt-4 rounded-3xl border-2 border-dashed border-brand/40 bg-brand/5 p-4 sm:p-5 flex flex-wrap gap-4 items-center">
+    <div class="ring {% if mixed_st %}{% if mixed_st.last >= pass_percent %}ok{% else %}sun{% endif %}{% endif %}" style="--p: {{ mixed_st.last|default:0|floatformat:"0u" }}">
+      <span>{% if mixed_st %}{{ mixed_st.last }}%{% else %}<i data-lucide="shuffle" class="w-5 h-5 text-brand"></i>{% endif %}</span>
     </div>
-    <button type="button" class="btn-3d btn-brand sm" @click="pick('mixed', 'Aralash test')">Boshlash</button>
+    <div class="flex-1 min-w-[12rem]">
+      <div class="font-extrabold text-lg">Aralash test</div>
+      <div class="text-sm muted font-semibold">4 ta moduldan imtihon nisbatida (30 tada 5 / 9 / 8 / 8 savol).{% if mixed_st %} Eng yaxshi: {{ mixed_st.best }}%.{% endif %}</div>
+    </div>
+    <button type="button" class="btn-3d btn-brand sm" @click="pick('mixed', 'Aralash test')"><i data-lucide="play" class="w-4 h-4"></i> Boshlash</button>
   </div>
 
-  <h2 class="font-kid font-bold text-xl mt-10 mb-1">Alohida testlar</h2>
-  <p class="text-sm text-muted mb-3">Modullardan tashqari, 40 daqiqalik to'liq namunaviy testlar.</p>
+  <!-- ============ to'liq testlar ============ -->
+  <h2 class="section-title mt-10 mb-1"><i data-lucide="file-check-2" class="w-5 h-5 text-brand"></i> To'liq namunaviy testlar</h2>
+  <p class="text-sm muted font-semibold mb-3">Haqiqiy imtihon kabi: {{ exam.minutes }} daqiqa, taymer majburiy.</p>
   <div class="grid gap-4 sm:grid-cols-2">
-    <div class="bg-card border border-line rounded-2xl p-4 flex gap-4 items-center shadow-sm">
-      <div class="text-4xl">📝</div>
-      <div class="flex-1"><div class="font-extrabold">Practice Test</div>
-        <div class="text-xs text-muted">{{ practice.n }} ta savol · 40 daqiqa{% if practice.st %} · oxirgi {{ practice.st.last }}%{% endif %}</div></div>
-      <button type="button" class="btn-3d btn-brand sm" @click="pick('practice','Practice Test', true)">Boshlash</button>
+    <div class="card card-hover p-4 sm:p-5 flex gap-4 items-center">
+      <span class="icon-chip lg ic-sky"><i data-lucide="clipboard-list"></i></span>
+      <div class="flex-1 min-w-0"><div class="font-extrabold text-lg">Practice Test</div>
+        <div class="text-sm muted font-semibold">{{ practice.n }} ta savol · {{ exam.minutes }} daqiqa{% if practice.st %} · oxirgi {{ practice.st.last }}%{% endif %}</div></div>
+      <button type="button" class="btn-3d btn-brand sm" @click="pick('practice','Practice Test', true)"><i data-lucide="play" class="w-4 h-4"></i><span class="hidden sm:inline">Boshlash</span></button>
     </div>
-    <div class="bg-card border border-line rounded-2xl p-4 flex gap-4 items-center shadow-sm">
-      <div class="text-4xl">🏁</div>
-      <div class="flex-1"><div class="font-extrabold">Final Practice Test</div>
-        <div class="text-xs text-muted">{{ final.n }} ta savol · 40 daqiqa{% if final.st %} · oxirgi {{ final.st.last }}%{% endif %}</div></div>
-      <button type="button" class="btn-3d btn-brand sm" @click="pick('final','Final Practice Test', true)">Boshlash</button>
+    <div class="card card-hover p-4 sm:p-5 flex gap-4 items-center">
+      <span class="icon-chip lg ic-pink"><i data-lucide="flag"></i></span>
+      <div class="flex-1 min-w-0"><div class="font-extrabold text-lg">Final Practice Test</div>
+        <div class="text-sm muted font-semibold">{{ final.n }} ta savol · {{ exam.minutes }} daqiqa{% if final.st %} · oxirgi {{ final.st.last }}%{% endif %}</div></div>
+      <button type="button" class="btn-3d btn-brand sm" @click="pick('final','Final Practice Test', true)"><i data-lucide="play" class="w-4 h-4"></i><span class="hidden sm:inline">Boshlash</span></button>
     </div>
   </div>
 
-  <p class="mt-10 text-xs text-muted">Savollar manbasi: <a class="underline" href="https://github.com/Python-Institute-Materials/PCEP-30-0x" target="_blank" rel="noopener">OpenEDG Python Institute materiallari</a> (MIT License, © 2022 OpenEDG). Variantlarning bir qismi dars uchun qayta tuzilgan.</p>
+  <p class="mt-10 text-xs muted">Savollar manbasi: <a class="underline" href="https://github.com/Python-Institute-Materials/PCEP-30-0x" target="_blank" rel="noopener">OpenEDG Python Institute materiallari</a> (MIT License, © 2022 OpenEDG). Variantlarning bir qismi dars uchun qayta tuzilgan.</p>
 
-  <!-- Sozlamalar oynasi -->
-  <div x-show="open" x-cloak class="fixed inset-0 z-50 grid place-items-center p-4 bg-black/50" @keydown.escape.window="open=false">
-    <form method="post" :action="'/pcep/start/' + kind + '/'" @click.outside="open=false"
-          class="bg-card text-ink rounded-3xl shadow-2xl p-6 w-full max-w-md space-y-4">
+  <!-- ============ sozlamalar oynasi ============ -->
+  <div x-show="open" x-cloak class="fixed inset-0 z-50 grid place-items-center p-4 bg-black/50 backdrop-blur-sm" @keydown.escape.window="open=false" x-transition.opacity>
+    <form method="post" :action="'{% url 'pcep:home' %}start/' + kind + '/'" @click.outside="open=false"
+          class="card !rounded-3xl p-6 w-full max-w-md space-y-5 shadow-2xl" x-transition.scale.95>
       {% csrf_token %}
-      <div class="flex justify-between items-center">
-        <h3 class="font-kid font-extrabold text-2xl" x-text="title"></h3>
-        <button type="button" class="text-muted text-2xl leading-none" @click="open=false" aria-label="Yopish">×</button>
+      <div class="flex justify-between items-start gap-3">
+        <div><div class="eyebrow">Testni sozlash</div><h3 class="font-kid font-extrabold text-2xl" x-text="title"></h3></div>
+        <button type="button" class="p-1.5 rounded-xl hover:bg-soft muted" @click="open=false" aria-label="Yopish"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div x-show="kind !== 'practice' && kind !== 'final'">
-        <div class="font-bold text-sm mb-2">Savollar soni</div>
+        <div class="font-extrabold text-sm mb-2">Savollar soni</div>
         <div class="grid grid-cols-4 gap-2">
           <template x-for="s in [10,20,30,0]" :key="s">
             <label class="cursor-pointer">
               <input type="radio" name="size" :value="s" x-model.number="size" class="sr-only peer">
-              <span class="block text-center py-2 rounded-xl border-2 border-line font-bold peer-checked:border-brand peer-checked:bg-brand/10" x-text="s === 0 ? 'Hammasi' : s"></span>
+              <span class="block text-center py-2.5 rounded-2xl border-2 border-line font-extrabold transition peer-checked:border-brand peer-checked:bg-brand/10 peer-checked:text-brand hover:border-brand/50" x-text="s === 0 ? 'Hammasi' : s"></span>
             </label>
           </template>
         </div>
       </div>
-      <label class="flex items-center gap-3" :class="forced && 'opacity-60'">
-        <input type="checkbox" name="timed" value="1" x-model="timed" :disabled="forced" class="w-5 h-5">
-        <span><b>Taymer</b> <span class="text-muted text-sm" x-text="forced ? '(40 daqiqa, majburiy)' : '(savol boshiga ~80 soniya)'"></span></span>
+      <label class="flex items-center gap-3 rounded-2xl border-2 border-line p-3 cursor-pointer" :class="forced && 'opacity-70 cursor-not-allowed'">
+        <input type="checkbox" name="timed" value="1" x-model="timed" :disabled="forced" class="w-5 h-5 accent-[#6C3BFF]">
+        <span class="flex-1"><b class="flex items-center gap-1.5"><i data-lucide="timer" class="w-4 h-4"></i> Taymer</b> <span class="muted text-sm font-semibold" x-text="forced ? '{{ exam.minutes }} daqiqa, majburiy' : 'savol boshiga ~80 soniya'"></span></span>
       </label>
       <input type="hidden" name="timed" value="1" x-bind:disabled="!forced">
-      <p class="text-xs text-muted">Savollar va variantlar tartibi tasodifiy. Ko'p xato qilgan savollar kamroq takrorlanishi uchun ustuvor chiqadi. Javoblar test tugagach ko'rsatiladi.</p>
+      <p class="text-xs muted font-semibold">Savollar va variantlar tartibi tasodifiy. Ko'p xato qilgan savollaring ustuvor chiqadi. Javoblar test tugagach tushuntirish bilan ko'rsatiladi.</p>
       <div class="flex flex-col gap-2">
-        <button class="btn-3d btn-brand w-full">Testni boshlash →</button>
-        <button type="submit" formaction="/pcep/start/exam/" x-show="kind === 'mixed'" class="btn-3d btn-sun w-full">🎓 Imtihon rejimi (30 savol, 40 daqiqa)</button>
+        <button class="btn-3d btn-brand w-full">Testni boshlash <i data-lucide="arrow-right" class="w-5 h-5"></i></button>
+        <button type="submit" formaction="{% url 'pcep:start' 'exam' %}" x-show="kind === 'mixed'" class="btn-3d btn-sun w-full"><i data-lucide="graduation-cap" class="w-5 h-5"></i> Imtihon rejimi ({{ exam.total }} savol, {{ exam.minutes }} daqiqa)</button>
       </div>
     </form>
   </div>

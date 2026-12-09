@@ -1,0 +1,376 @@
+{
+ "single": {
+  "id": 5,
+  "bank": "final",
+  "module": 1,
+  "section": "1.1",
+  "source_ref": "5",
+  "text": "A binary code consists of:",
+  "code": "",
+  "options": [
+   [
+    "a sequence of bits which encodes machine instructions.",
+    true,
+    0
+   ],
+   [
+    "a list of keywords.",
+    false,
+    1
+   ],
+   [
+    "a set of a certain alphabet symbols.",
+    false,
+    2
+   ],
+   [
+    "a sequence of ASCII characters.",
+    false,
+    3
+   ]
+  ],
+  "interaction": {},
+  "explanation_uz": {
+   "nega": "Binary kod (binary code) — protsessor bajaradigan bitlar ketma-ketligi.",
+   "xato": "Kalit so'zlar, belgilar to'plami yoki ASCII — binary kodning ta'rifi emas.",
+   "eslab": "Binary code = 0 va 1 lar.",
+   "javob": "Mashina ko'rsatmalarini kodlovchi bitlar ketma-ketligi."
+  },
+  "explanation_en": "A binary code is code designed to be executed by hardware (the CPU), and hence this kind of code is actually a sequence of bits which forms a series of machine instructions.",
+  "verified": true,
+  "needs_review": false,
+  "review_note": "",
+  "converted_from": ""
+ },
+ "multiple": {
+  "id": 3,
+  "bank": "final",
+  "module": 1,
+  "section": "1.4",
+  "source_ref": "3",
+  "text": "Which of the following expressions evaluate to a zero result? (Select two answers.)",
+  "code": "",
+  "options": [
+   [
+    "1 // 3 * 3 ** 0",
+    true,
+    0
+   ],
+   [
+    "1 ** 2 - 4 // 3",
+    true,
+    1
+   ],
+   [
+    "4 - 3 // 2 + 1",
+    false,
+    2
+   ],
+   [
+    "4 / 2 + 2 ** 1",
+    false,
+    3
+   ]
+  ],
+  "interaction": {},
+  "explanation_uz": {
+   "nega": "1//3 = 0 → 0*1 = 0. 1**2 = 1, 4//3 = 1 → 1-1 = 0.",
+   "xato": "4 - 3 // 2 + 1 = 4; 4 / 2 + 2 ** 1 = 4.0.",
+   "eslab": "// — butun bo'lish.",
+   "javob": "1 // 3 * 3 ** 0 va 1 ** 2 - 4 // 3."
+  },
+  "explanation_en": "Here are the actual values of each of the non-zero expressions: 4 - 3 // 2 + 1 evaluates to 4. 4 / 2 + 2 ** 1 evaluates to 4.0.",
+  "verified": true,
+  "needs_review": false,
+  "review_note": "",
+  "converted_from": ""
+ },
+ "match": {
+  "id": 2,
+  "bank": "final",
+  "module": 1,
+  "section": "1.3",
+  "source_ref": "2",
+  "text": "Drag and drop the literals to match their data type names.",
+  "code": "",
+  "options": [],
+  "interaction": {
+   "items": [
+    {
+     "id": "b1",
+     "text": "Integer"
+    },
+    {
+     "id": "b2",
+     "text": "String"
+    },
+    {
+     "id": "b3",
+     "text": "Boolean"
+    },
+    {
+     "id": "b4",
+     "text": "Float"
+    }
+   ],
+   "answer": {
+    "t1": "b2",
+    "t2": "b3",
+    "t3": "b1",
+    "t4": "b4"
+   },
+   "targets": [
+    {
+     "id": "t1",
+     "text": "\"\\\"\"",
+     "is_code": true
+    },
+    {
+     "id": "t2",
+     "text": "False",
+     "is_code": true
+    },
+    {
+     "id": "t3",
+     "text": "-1_999",
+     "is_code": true
+    },
+    {
+     "id": "t4",
+     "text": "-1.999",
+     "is_code": true
+    }
+   ]
+  },
+  "explanation_uz": {
+   "nega": "\"\\\"\" — bitta qo'shtirnoq belgisidan iborat string. False — Boolean. -1_999 — minus bir ming to'qqiz yuz to'qson to'qqiz, butun son (pastki chiziq chalg'itmasin). -1.999 — float.",
+   "xato": "-1_999 ni Float deb qo'ymang — nuqta yo'q. False string emas.",
+   "eslab": "Qo'shtirnoq = string; nuqta = float.",
+   "javob": "\"\\\"\" → String; False → Boolean; -1_999 → Integer; -1.999 → Float."
+  },
+  "explanation_en": "\"\\\"\" is a string of length 1 – it contains one quotation mark only. False is one of two possible Boolean values. -1_999 is an integer value equal to minus one thousand nine hundred and ninety nine (don't let the underscore confuse you). -1.999 is a float value equal to minus one and nine hundred ninety nine thousandths.",
+  "verified": true,
+  "needs_review": false,
+  "review_note": "",
+  "converted_from": ""
+ },
+ "order": {
+  "id": 7,
+  "bank": "final",
+  "module": 1,
+  "section": "1.4",
+  "source_ref": "7",
+  "text": "Arrange the arithmetic operations in the order which reflects their priorities, where the top-most position has the highest priority and the bottom-most position has the lowest priority.",
+  "code": "",
+  "options": [],
+  "interaction": {
+   "items": [
+    {
+     "id": "i1",
+     "text": "ADDITION"
+    },
+    {
+     "id": "i2",
+     "text": "DIVISION"
+    },
+    {
+     "id": "i3",
+     "text": "EXPONENTIATION"
+    }
+   ],
+   "answer": [
+    "i3",
+    "i2",
+    "i1"
+   ],
+   "top_label": "Eng yuqori ustuvorlik",
+   "bottom_label": "Eng past ustuvorlik"
+  },
+  "explanation_uz": {
+   "nega": "Ustuvorlik: ** → * / // % → + -.",
+   "xato": "Qo'shish eng quyida turishi kerak.",
+   "eslab": "** > * / > + -",
+   "javob": "Daraja, bo'lish, qo'shish."
+  },
+  "explanation_en": "Python's arrangement of these three arithmetic operators is as follows: exponentiation (the power of) has the highest priority; multiplication and two kinds of division are in-betweens; addition along with subtraction take the lowest position.",
+  "verified": true,
+  "needs_review": false,
+  "review_note": "",
+  "converted_from": ""
+ },
+ "categorize": {
+  "id": 41,
+  "bank": "module",
+  "module": 1,
+  "section": "1.3",
+  "source_ref": "11",
+  "text": "Decide which variable names are legal in Python. Drag and drop them in the right containers labelled \"Legal names\" and \"Illegal names\".",
+  "code": "",
+  "options": [],
+  "interaction": {
+   "items": [
+    {
+     "id": "i1",
+     "text": "i_am_a_variable",
+     "is_code": true
+    },
+    {
+     "id": "i2",
+     "text": "for",
+     "is_code": true
+    },
+    {
+     "id": "i3",
+     "text": "2nd_class",
+     "is_code": true
+    },
+    {
+     "id": "i4",
+     "text": "_fun",
+     "is_code": true
+    },
+    {
+     "id": "i5",
+     "text": "For",
+     "is_code": true
+    },
+    {
+     "id": "p1",
+     "text": "samplevariable",
+     "is_code": true
+    },
+    {
+     "id": "p2",
+     "text": "@home",
+     "is_code": true
+    }
+   ],
+   "answer": {
+    "i1": "c1",
+    "i2": "c2",
+    "i3": "c2",
+    "i4": "c1",
+    "i5": "c1",
+    "p1": "c1",
+    "p2": "c2"
+   },
+   "prefilled": {
+    "p1": "c1",
+    "p2": "c2"
+   },
+   "categories": [
+    {
+     "id": "c1",
+     "label": "Legal names ✓"
+    },
+    {
+     "id": "c2",
+     "label": "Illegal names ✗"
+    }
+   ]
+  },
+  "explanation_uz": {
+   "nega": "Nom harf yoki pastki chiziq (_) bilan boshlanishi, ichida harf, raqam va _ bo'lishi mumkin. Katta-kichik harf farqlanadi, shuning uchun For — oddiy nom, for esa kalit so'z (keyword).",
+   "xato": "for — Python'ning band so'zi, nom bo'la olmaydi. 2nd_class raqam bilan boshlangan. (@home da @ belgisi ruxsat etilmagan — bu allaqachon joylashtirilgan misol.)",
+   "eslab": "Nom raqam bilan boshlanmaydi, kalit so'z bo'lmaydi, maxsus belgilar (@) mumkin emas.",
+   "javob": "To'g'ri nomlar: i_am_a_variable, _fun, For. Noto'g'ri: for, 2nd_class."
+  },
+  "explanation_en": "i_am_a_variable – correct (begins with a letter, can contain underscores). samplevariable – correct (begins with a letter). For – correct (begins with a letter; variable names are case-sensitive, so for ≠ For). _fun – correct (begins with the underscore character). 2nd_class – incorrect (begins with a number). @home – incorrect (begins with and contains a symbol that is not allowed: @). for – incorrect (for is a reserved word in Python).",
+  "verified": true,
+  "needs_review": false,
+  "review_note": "",
+  "converted_from": ""
+ },
+ "code_gap": {
+  "id": 1,
+  "bank": "final",
+  "module": 1,
+  "section": "1.5",
+  "source_ref": "1",
+  "text": "Insert the code boxes in the correct positions in order to build a line of code which asks the user for an integer value and assigns it to the version variable. (Note: some code boxes will not be used.)",
+  "code": "",
+  "options": [],
+  "interaction": {
+   "answer": {
+    "g1": "b1",
+    "g2": "b5",
+    "g3": "b3",
+    "g4": "b2",
+    "g5": "b4"
+   },
+   "blocks": [
+    {
+     "id": "b1",
+     "text": "="
+    },
+    {
+     "id": "b2",
+     "text": "\"Enter major version number:\" )"
+    },
+    {
+     "id": "b3",
+     "text": "input("
+    },
+    {
+     "id": "b4",
+     "text": ")"
+    },
+    {
+     "id": "b5",
+     "text": "int("
+    },
+    {
+     "id": "b6",
+     "text": "=="
+    },
+    {
+     "id": "b7",
+     "text": "float("
+    }
+   ],
+   "solution": "version = int(input(\"Enter major version number:\"))",
+   "template": "version {{g1}}{{g2}}{{g3}}{{g4}}{{g5}}",
+   "alternatives": []
+  },
+  "explanation_uz": {
+   "nega": "Butun son kerak, input() esa matn beradi, shuning uchun int(input(...)).",
+   "xato": "float( kasr beradi. == o'zlashtirish emas.",
+   "eslab": "int(input(...)) — butun son.",
+   "javob": "version = int(input(\"Enter major version number:\"))"
+  },
+  "explanation_en": "The only acceptable answer looks as follows: version = int(input(\"Enter major version number:\"))",
+  "verified": true,
+  "needs_review": false,
+  "review_note": "",
+  "converted_from": ""
+ },
+ "single_with_code": {
+  "id": 10,
+  "text": "What is the expected output of the following code?",
+  "code": "planets = 1 + 2 * 3 // 4\nif planets < 0:\n    print(\"#\")\nelif planets > 2:\n    print(\"##\")\nelse:\n    print(\"###\")",
+  "options": [
+   [
+    "##",
+    false
+   ],
+   [
+    "The code produces no output.",
+    false
+   ],
+   [
+    "###",
+    true
+   ],
+   [
+    "#",
+    false
+   ]
+  ],
+  "explanation_uz": {
+   "nega": "1 + 2*3//4 = 1 + 6//4 = 1 + 1 = 2. 2 < 0 yo'q, 2 > 2 yo'q → else → ###.",
+   "xato": "# va ## shartlari bajarilmaydi.",
+   "eslab": "Ustuvorlikka e'tibor bering.",
+   "javob": "###"
+  }
+ }
+}

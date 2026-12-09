@@ -1,16 +1,41 @@
-from django.urls import path
+"""PCEP yo'llari — loyihaning bir qismi, alohida sayt emas.
 
-from . import views
+* O'quvchi qismi: /pcep/...       (o'quvchi kabinetining bir bo'limi, «Mashq», «Statistikam» kabi)
+* O'qituvchi qismi: /panel/pcep/... (o'qituvchi panelining bir bo'limi, «Savollar», «Xonalar» kabi)
+
+Hammasi bitta `pcep:` nomlar fazosida, shuning uchun `{% url 'pcep:...' %}` havolalari o'zgarmaydi.
+"""
+from django.urls import path, re_path
+
+from . import manage_views, views
 
 app_name = "pcep"
 urlpatterns = [
-    path("", views.home, name="home"),
-    path("start/<str:kind>/", views.start, name="start"),
-    path("attempt/<int:attempt_id>/", views.attempt_view, name="attempt"),
-    path("attempt/<int:attempt_id>/save/", views.save, name="save"),
-    path("attempt/<int:attempt_id>/finish/", views.finish, name="finish"),
-    path("attempt/<int:attempt_id>/result/", views.result, name="result"),
-    path("attempt/<int:attempt_id>/review/", views.review, name="review"),
-    path("attempt/<int:attempt_id>/retry/", views.retry_mistakes, name="retry"),
-    path("stats/", views.stats, name="stats"),
+    # ------------------------------------------------ o'quvchi (o'qituvchi ham sinab ko'rishi mumkin)
+    path("pcep/", views.home, name="home"),
+    path("pcep/start/<str:kind>/", views.start, name="start"),
+    path("pcep/attempt/<int:attempt_id>/", views.attempt_view, name="attempt"),
+    path("pcep/attempt/<int:attempt_id>/save/", views.save, name="save"),
+    path("pcep/attempt/<int:attempt_id>/finish/", views.finish, name="finish"),
+    path("pcep/attempt/<int:attempt_id>/result/", views.result, name="result"),
+    path("pcep/attempt/<int:attempt_id>/review/", views.review, name="review"),
+    path("pcep/attempt/<int:attempt_id>/retry/", views.retry_mistakes, name="retry"),
+    path("pcep/stats/", views.stats, name="stats"),
+    # ------------------------------------------------ o'qituvchi paneli
+    path("panel/pcep/", manage_views.overview, name="panel"),
+    path("panel/pcep/savollar/", manage_views.question_list, name="manage"),
+    path("panel/pcep/savollar/yordam/", manage_views.help_page, name="manage_help"),
+    path("panel/pcep/savollar/yangi/", manage_views.question_new_choose, name="manage_new_choose"),
+    path("panel/pcep/savollar/yangi/<str:qtype>/", manage_views.question_new, name="manage_new"),
+    path("panel/pcep/savollar/korinish/", manage_views.preview, name="manage_preview"),
+    path("panel/pcep/savollar/korinish/tekshirish/", manage_views.preview_check, name="manage_preview_check"),
+    path("panel/pcep/savollar/<int:pk>/", manage_views.question_edit, name="manage_edit"),
+    path("panel/pcep/savollar/<int:pk>/nusxa/", manage_views.question_copy, name="manage_copy"),
+    path("panel/pcep/savollar/<int:pk>/ochirish/", manage_views.question_delete, name="manage_delete"),
+    path("panel/pcep/savollar/import/", manage_views.import_page, name="manage_import"),
+    path("panel/pcep/savollar/import/xatolar/<str:token>/", manage_views.import_errors_download, name="manage_import_errors"),
+    path("panel/pcep/savollar/shablon/", manage_views.template_download, name="manage_template"),
+    path("panel/pcep/savollar/eksport/", manage_views.export_download, name="manage_export"),
+    # ------------------------------------------------ eski manzillar (/pcep/manage/...) yangisiga yo'naltiriladi
+    re_path(r"^pcep/manage/(?P<rest>.*)$", manage_views.legacy_redirect, name="manage_legacy"),
 ]

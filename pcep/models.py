@@ -1,5 +1,10 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.urls import reverse
+from django.utils.html import format_html
+
+from .fingerprint import question_fingerprint
 
 
 class PcepModule(models.Model):
@@ -50,6 +55,31 @@ class PcepQuestion(models.Model):
 
     def __str__(self):
         return f"[{self.bank} {self.source_ref}] {self.text[:60]}"
+
+    def compute_fingerprint(self):
+        """Import bilan bir xil formula: sha256(bank | matn | kod) (interaktivda kod o'rniga interaction JSON)."""
+        return question_fingerprint(self.bank, self.text, self.code, self.question_type, self.interaction)
+
+    def clean(self):
+        """Admin/forma uchun: takror bo'lsa tushunarli xato, aks holda fingerprint yangilanadi."""
+        super().clean()
+        fp = self.compute_fingerprint()
+        dup = PcepQuestion.objects.filter(fingerprint=fp).exclude(pk=self.pk).first()
+        if dup:
+            url = reverse("admin:pcep_pcepquestion_change", args=[dup.pk])
+            raise ValidationError(format_html(
+                'Bunday savol allaqachon bor (bank, matn va kod bir xil): <a href="{}">savol #{}</a> ({} {}). '
+                "Takror qo'shib bo'lmaydi: mavjudini tahrirlang yoki matn/kodni o'zgartiring.",
+                url, dup.pk, dup.bank, dup.source_ref or "—"))
+        self.fingerprint = fp
+
+    def save(self, *args, **kwargs):
+        if not self.fingerprint:
+            self.fingerprint = self.compute_fingerprint()
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "fingerprint"}
+        super().save(*args, **kwargs)
 
 
 class PcepOption(models.Model):

@@ -1,0 +1,147 @@
+{% extends "teacher/base.html" %}
+{% block title %}PCEP: Excel'dan yuklash — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head !mb-3">
+  <div>
+    <div class="eyebrow">PCEP sertifikati</div>
+    <h1>Savollarni Excel'dan yuklash</h1>
+    <p>Fayl avval tekshiriladi — siz tasdiqlamaguningizcha savollar bazasi o'zgarmaydi.</p>
+  </div>
+  <a href="{% url 'pcep:manage_help' %}" class="btn-3d btn-ghost sm"><i data-lucide="circle-help" class="w-4 h-4"></i> Shablon va qoidalar</a>
+</div>
+{% include "pcep/manage/_tabs.html" %}
+<div class="grid lg:grid-cols-3 gap-6">
+  <section class="card p-5 space-y-4 lg:col-span-1 h-fit">
+    <p class="text-sm muted">Varaq nomi: <b class="text-ink">Savollar</b>. Bir fayl — ko'pi bilan {{ max_rows }} qator, {{ max_mb }} MB. Avval faqat <b class="text-ink">tekshiriladi</b>, siz tasdiqlamaguningizcha baza o'zgarmaydi.</p>
+    <div class="grid grid-cols-2 gap-2">
+      <a href="{% url 'pcep:manage_template' %}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Shablon</a>
+      <a href="{% url 'pcep:manage_export' %}" class="btn-3d btn-ghost sm"><i data-lucide="database" class="w-4 h-4"></i> Mavjud savollar</a>
+    </div>
+    <form method="post" enctype="multipart/form-data" x-data="{ over: false, name: '', busy: false }" @submit="busy = true">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="check">
+      <div class="space-y-2 mb-3 text-sm">
+        <label class="flex gap-2 items-start rounded-xl border border-line p-2 cursor-pointer"><input type="radio" name="mode" value="create" {% if mode != "update" %}checked{% endif %} class="mt-1"><span><b>Faqat yangilarini qo'sh</b><br><span class="muted">Bazada bor savollarga tegilmaydi (takror deb o'tkaziladi).</span></span></label>
+        <label class="flex gap-2 items-start rounded-xl border border-line p-2 cursor-pointer"><input type="radio" name="mode" value="update" {% if mode == "update" %}checked{% endif %} class="mt-1"><span><b>Mavjudlarini ham yangila</b><br><span class="muted">Bank + modul + № bir xil savol yangilanadi. Faqat faylda ustuni bor maydonlar o'zgaradi.</span></span></label>
+      </div>
+      <label @dragover.prevent="over=true" @dragleave="over=false" @drop.prevent="over=false; $refs.f.files = $event.dataTransfer.files; name=$refs.f.files[0].name"
+             class="block border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition" :class="over ? 'border-brand bg-brand/10' : 'border-line hover:border-brand'">
+        <i data-lucide="file-spreadsheet" class="w-10 h-10 mx-auto text-brand"></i>
+        <div class="font-bold mt-2">Faylni shu yerga tashlang</div>
+        <div class="text-sm muted" x-text="name || 'yoki bosib tanlang (.xlsx)'"></div>
+        <input x-ref="f" type="file" name="file" accept=".xlsx" class="hidden" required @change="name=$refs.f.files[0].name">
+      </label>
+      <button class="btn-3d btn-brand w-full mt-3" :class="busy && 'opacity-60 pointer-events-none'" x-text="busy ? 'Tekshirilmoqda…' : 'Tekshirish'"></button>
+    </form>
+  </section>
+
+  <section class="lg:col-span-2 min-w-0">
+    {% if file_error %}
+      <div class="rounded-2xl bg-bad/10 border border-bad text-bad-dark dark:text-bad p-4 font-semibold">{{ file_error }}</div>
+
+    {% elif report %}
+      <div class="card p-5 mb-4">
+        {% if report.blocked %}
+          <div class="text-3xl mb-1">⛔</div>
+          <h2 class="text-lg font-extrabold">Hech narsa yuklanmadi</h2>
+          <p class="text-sm text-bad-dark dark:text-bad font-semibold">{{ report.error }}</p>
+        {% else %}
+          <div class="text-3xl mb-1">🎉</div>
+          <h2 class="text-lg font-extrabold">Yuklash tugadi</h2>
+        {% endif %}
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 text-center">
+          <div class="rounded-2xl bg-ok/15 p-3"><div class="text-2xl font-extrabold num">{{ report.created }}</div><div class="text-xs muted">yangi</div></div>
+          <div class="rounded-2xl bg-brand/15 p-3"><div class="text-2xl font-extrabold num">{{ report.updated }}</div><div class="text-xs muted">yangilangan</div></div>
+          <div class="rounded-2xl bg-line/60 p-3"><div class="text-2xl font-extrabold num">{{ report.unchanged }}</div><div class="text-xs muted">o'zgarishsiz</div></div>
+          <div class="rounded-2xl bg-sun/20 p-3"><div class="text-2xl font-extrabold num">{{ report.duplicate }}</div><div class="text-xs muted">takror</div></div>
+          <div class="rounded-2xl bg-bad/15 p-3"><div class="text-2xl font-extrabold num">{{ failed_rows|length }}</div><div class="text-xs muted">xato</div></div>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-4">
+          {% if failed_rows %}<a href="{% url 'pcep:manage_import_errors' token %}?mode={{ mode }}" class="btn-3d btn-brand sm"><i data-lucide="download" class="w-4 h-4"></i> Xatoli qatorlarni Excel'da yuklab olish</a>{% endif %}
+          <a href="{% url 'pcep:manage_import' %}" class="btn-3d btn-ghost sm">Yana yuklash</a>
+        </div>
+      </div>
+      {% if failed_rows %}
+      <div class="card overflow-hidden">
+        <div class="p-4 border-b border-line font-bold text-bad-dark dark:text-bad">✗ {{ failed_rows|length }} ta qator yuklanmadi — Excel'dagi qator raqami bilan</div>
+        <div class="overflow-x-auto max-h-[50vh] scroll-thin"><table class="w-full text-sm">
+          <thead class="sticky top-0 bg-card"><tr class="text-left muted"><th class="p-2">Qator</th><th>Tur</th><th>Xato</th></tr></thead>
+          {% for r in failed_rows %}<tr class="border-t border-line bg-bad/5"><td class="p-2 num">{{ r.number }}</td><td>{{ r.type }}</td><td class="py-2 pr-2">{{ r.message }}</td></tr>{% endfor %}
+        </table></div>
+      </div>
+      {% endif %}
+
+    {% elif rows is not None and token %}
+      <div x-data="{ filter: 'all', open: null }">
+        <div class="card p-5 mb-4">
+          <h2 class="text-lg font-extrabold">Tekshiruv natijasi: «{{ filename }}»</h2>
+          <div class="text-sm muted">{{ summary.total }} ta qator o'qildi{% if skipped_samples %} · {{ skipped_samples }} ta NAMUNA qatori o'tkazib yuborildi{% endif %}. Hozircha baza o'zgarmadi.</div>
+          {% for w in file_warnings %}<div class="text-xs mt-1 text-sun-dark">⚠ {{ w }}</div>{% endfor %}
+          <div class="flex flex-wrap gap-2 mt-3 text-sm font-semibold">
+            <button type="button" @click="filter='all'" :class="filter==='all' ? 'bg-brand text-white' : 'bg-line/60'" class="px-3 py-1 rounded-full">Hammasi {{ summary.total }}</button>
+            <button type="button" @click="filter='ready'" :class="filter==='ready' ? 'bg-ok text-white' : 'bg-ok/15'" class="px-3 py-1 rounded-full">✓ tayyor {{ summary.ready }}</button>
+            <button type="button" @click="filter='warning'" :class="filter==='warning' ? 'bg-sun text-ink' : 'bg-sun/25'" class="px-3 py-1 rounded-full">⚠ ogohlantirish {{ summary.warning }}</button>
+            <button type="button" @click="filter='error'" :class="filter==='error' ? 'bg-bad text-white' : 'bg-bad/15'" class="px-3 py-1 rounded-full">✗ xato {{ summary.error }}</button>
+            <button type="button" @click="filter='duplicate'" :class="filter==='duplicate' ? 'bg-brand text-white' : 'bg-line/60'" class="px-3 py-1 rounded-full">takror {{ summary.duplicate }}</button>
+            <button type="button" @click="filter='unchanged'" :class="filter==='unchanged' ? 'bg-brand text-white' : 'bg-line/60'" class="px-3 py-1 rounded-full">o'zgarishsiz {{ summary.unchanged }}</button>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden mb-4">
+          <div class="overflow-x-auto max-h-[60vh] scroll-thin">
+            <table class="w-full text-sm">
+              <thead class="sticky top-0 bg-card z-10"><tr class="text-left muted"><th class="p-2">Qator</th><th>Tur</th><th>Savol</th><th>Holat</th><th>Xabar</th></tr></thead>
+              {% for r in rows %}
+              <tbody x-show="filter==='all' || filter==='{{ r.status }}'">
+                <tr class="border-t border-line {% if r.status == 'error' %}bg-bad/5{% elif r.status == 'warning' %}bg-sun/10{% endif %} {% if r.preview %}cursor-pointer hover:bg-brand/5{% endif %}"
+                    {% if r.preview %}@click="open = (open === {{ r.number }} ? null : {{ r.number }})"{% endif %}>
+                  <td class="p-2 num">{{ r.number }}</td>
+                  <td class="whitespace-nowrap">{{ r.type }}</td>
+                  <td class="py-2 pr-2 max-w-xs">{{ r.text }}</td>
+                  <td class="whitespace-nowrap font-bold">
+                    {% if r.status == 'error' %}<span class="text-bad-dark dark:text-bad">✗ xato</span>
+                    {% elif r.status == 'warning' %}<span class="text-sun-dark">⚠ ogohlantirish</span>
+                    {% elif r.status == 'duplicate' %}<span class="muted">takror</span>
+                    {% elif r.status == 'unchanged' %}<span class="muted">o'zgarishsiz</span>
+                    {% else %}<span class="text-ok-dark dark:text-ok">✓ tayyor</span>{% endif %}
+                    {% if r.action == 'create' %}<span class="text-xs muted font-normal">· yangi{% if r.num %} №{{ r.num }}{% if r.num_auto %} (avto){% endif %}{% endif %}</span>{% elif r.action == 'update' %}<span class="text-xs muted font-normal">· yangilanadi</span>{% endif %}
+                  </td>
+                  <td class="py-2 pr-2 text-xs">
+                    {% for m in r.errors %}<div class="text-bad-dark dark:text-bad">{{ m }}</div>{% endfor %}
+                    {% for m in r.warnings %}<div class="text-sun-dark">{{ m }}</div>{% endfor %}
+                    {% if r.preview %}<div class="muted">ko'rish uchun bosing ▾</div>{% endif %}
+                  </td>
+                </tr>
+                {% if r.preview %}
+                <tr x-show="open === {{ r.number }}" x-cloak class="border-t border-line bg-card"><td colspan="5" class="p-4">{% include "pcep/manage/_preview.html" with p=r.preview %}</td></tr>
+                {% endif %}
+              </tbody>
+              {% endfor %}
+            </table>
+          </div>
+        </div>
+
+        <form method="post" class="card p-5 space-y-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="confirm">
+          <input type="hidden" name="token" value="{{ token }}">
+          <input type="hidden" name="mode" value="{{ mode }}">
+          {% if summary.error %}
+          <label class="flex gap-2 items-start text-sm cursor-pointer"><input type="checkbox" name="only_valid" value="1" checked class="mt-1">
+            <span><b>Faqat to'g'rilarini yuklash</b> — xatoli {{ summary.error }} ta qator o'tkazib yuboriladi.<br><span class="muted">Belgini olib tashlasangiz, bitta xato bo'lsa ham hech narsa yuklanmaydi.</span></span></label>
+          {% endif %}
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="btn-3d btn-brand" {% if not summary.importable %}disabled{% endif %}>Tasdiqlab yuklash ({{ summary.importable }} ta)</button>
+            {% if summary.error %}<a href="{% url 'pcep:manage_import_errors' token %}?mode={{ mode }}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Xatolarni Excel'da yuklab olish</a>{% endif %}
+            <a href="{% url 'pcep:manage_import' %}" class="text-sm muted hover:underline">Bekor qilish</a>
+          </div>
+          {% if not summary.importable %}<p class="text-sm muted">Yuklanadigan yangi yoki yangilanadigan savol yo'q.</p>{% endif %}
+        </form>
+      </div>
+
+    {% else %}
+      <div class="card p-10 text-center"><div class="text-6xl mb-2">📥</div><p class="font-bold">Faylni yuklang</p><p class="muted text-sm">Har bir qator uchun ✓ tayyor / ⚠ ogohlantirish / ✗ xato ko'rsatiladi. ✓ qatorni bossangiz, savol aniq ko'rinishda chiqadi.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

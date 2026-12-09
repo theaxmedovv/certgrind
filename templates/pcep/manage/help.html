@@ -1,0 +1,65 @@
+{% extends "teacher/base.html" %}
+{% block title %}PCEP savol qo'shish: yordam — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head !mb-3">
+  <div>
+    <div class="eyebrow">PCEP sertifikati</div>
+    <h1>PCEP savol qo'shish: yordam</h1>
+    <p>Bu sahifa Excel shablonidagi «Ko'rsatma» varag'i bilan bir xil manbadan olingan.</p>
+  </div>
+</div>
+{% include "pcep/manage/_tabs.html" %}
+
+<div class="flex flex-wrap gap-2 mb-6">
+  <a href="{% url 'pcep:manage_template' %}" class="btn-3d btn-brand sm"><i data-lucide="file-down" class="w-4 h-4"></i> Shablonni yuklab olish (.xlsx)</a>
+  <a href="{% url 'pcep:manage_import' %}" class="btn-3d btn-ghost sm">Excel'dan yuklash</a>
+  <a href="{% url 'pcep:manage_new_choose' %}" class="btn-3d btn-ghost sm">Bitta savol qo'shish</a>
+  <a href="{% url 'pcep:manage_export' %}" class="btn-3d btn-ghost sm">Mavjud savollarni yuklab olish</a>
+</div>
+
+<div class="space-y-6 max-w-5xl">
+  <section class="card p-5">
+    <h2 class="font-extrabold text-lg mb-2">1. Qisqacha: 5 qadam</h2>
+    <ol class="list-decimal pl-6 space-y-1 text-sm">{% for t in g.STEPS %}<li>{{ t }}</li>{% endfor %}</ol>
+    <p class="text-xs muted mt-2">{{ limits }}</p>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="font-extrabold text-lg mb-2">2. PCEP imtihoni tuzilmasi</h2>
+    <p class="text-sm mb-2">{{ g.EXAM.modules }} ta modul, imtihonda <b>{{ g.EXAM.questions }}</b> ta savol, <b>{{ g.EXAM.minutes }}</b> daqiqa, o'tish bali <b>{{ g.EXAM.pass_percent }}%</b>.</p>
+    <table class="w-full text-sm"><thead class="text-left text-xs muted"><tr><th class="p-1">Modul</th><th class="p-1">Nomi</th><th class="p-1">Ulushi</th><th class="p-1">{{ g.EXAM.questions }} savolda</th></tr></thead>
+      {% for n, title, w, k in g.EXAM.split %}<tr class="border-t border-line"><td class="p-1 num">{{ n }}</td><td class="p-1">{{ title }}</td><td class="p-1 num">{{ w }}%</td><td class="p-1 num">{{ k }} ta</td></tr>{% endfor %}
+    </table>
+    <p class="text-xs muted mt-2">Aralash testga faqat «module» bankidagi savollar kiradi. Practice va Final banklari alohida testlar.</p>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="font-extrabold text-lg mb-2">3. Savol turlari (6 ta)</h2>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-left text-xs muted"><tr><th class="p-1">Tur</th><th class="p-1">Nima</th><th class="p-1">O'quvchi ko'radi</th><th class="p-1">Ustunlar</th></tr></thead>
+      {% for t, name, what, sees, cols in g.TYPES %}<tr class="border-t border-line align-top"><td class="p-1 whitespace-nowrap"><b>{{ t }}</b><br><span class="muted">{{ name }}</span></td><td class="p-1">{{ what }}</td><td class="p-1">{{ sees }}</td><td class="p-1">{{ cols }}</td></tr>{% endfor %}
+    </table></div>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="font-extrabold text-lg mb-2">4. Ustunlar</h2>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-left text-xs muted"><tr><th class="p-1">Ustun</th><th class="p-1">Qachon kerak</th><th class="p-1">Izoh</th></tr></thead>
+      {% for h, when, note in columns %}<tr class="border-t border-line align-top"><td class="p-1 whitespace-nowrap font-semibold">{{ h }}</td><td class="p-1 whitespace-nowrap {% if when == 'MAJBURIY' %}font-bold text-bad-dark dark:text-bad{% endif %}">{{ when }}</td><td class="p-1">{{ note }}</td></tr>{% endfor %}
+    </table></div>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="font-extrabold text-lg mb-2">5. Interaktiv savollar qoidalari</h2>
+    <ul class="list-disc pl-6 space-y-1 text-sm">{% for t in g.INTERACTIVE_RULES %}<li>{{ t }}</li>{% endfor %}</ul>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="font-extrabold text-lg mb-2">6. Ko'p uchraydigan xatolar</h2>
+    <table class="w-full text-sm">{% for a, b in g.COMMON_ERRORS %}<tr class="border-t border-line align-top"><td class="p-1 font-semibold w-1/2">{{ a }}</td><td class="p-1">{{ b }}</td></tr>{% endfor %}</table>
+  </section>
+
+  <section class="card p-5">
+    <h2 class="font-extrabold text-lg mb-2">7. Mavjud savollarni o'zgartirish</h2>
+    <p class="text-sm">{{ g.UPDATE_NOTE }}</p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,113 @@
+<script>
+/* PCEP savol komponenti yadrosi: o'quvchi sahifasi (attempt.html) ham, o'qituvchi preview'i ham SHUNI ishlatadi.
+   Host (Alpine obyekti) `cur` (joriy savol) va `save(q)` ni beradi. */
+function pcepQuestionCore() {
+  const INTER = ['match', 'order', 'categorize', 'code_gap'];
+  return {
+    resp: {}, answers: {}, sel: null, hot: null, drag: null,
+    isInter(x) { return INTER.includes(x.kind); },
+    /* ---- javob berilganlik ---- */
+    isAnswered(x) {
+      if (!this.isInter(x)) return (this.answers[x.id] || []).length > 0;
+      const r = this.resp[x.id] || {};
+      if (x.kind === 'order') return !!(r.order && r.order.length);
+      const n = Object.keys(r.slots || {}).length;
+      if (x.kind === 'match') return n === x.targets.length;
+      if (x.kind === 'code_gap') return n === x.n_slots;
+      return n === x.blocks.filter(b => !(b.id in x.prefilled)).length;   // categorize
+    },
+    isPartial(x) { return this.isInter(x) && !this.isAnswered(x) && Object.keys((this.resp[x.id] || {}).slots || {}).length > 0; },
+    /* ---- single / multiple ---- */
+    isOn(id) { return (this.answers[this.cur.id] || []).includes(id); },
+    choose(id) {
+      const q = this.cur; let sel = [...(this.answers[q.id] || [])];
+      if (q.multiple) sel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; else sel = [id];
+      this.answers[q.id] = sel; this.save(q);
+    },
+    /* ---- interaktiv: umumiy ---- */
+    slots() { return (this.resp[this.cur.id] || {}).slots || {}; },
+    setSlots(s) { this.resp[this.cur.id] = { slots: s }; this.save(this.cur); },
+    blockText(id) { const b = this.cur.blocks.find(x => x.id === id); return b ? b.text : ''; },
+    bankBlocks() {
+      const q = this.cur, s = this.slots();
+      if (q.kind === 'categorize') return q.blocks.filter(b => !(b.id in s) && !(b.id in q.prefilled));
+      const used = new Set(Object.values(s)); return q.blocks.filter(b => !used.has(b.id));
+    },
+    clearInter() {
+      const q = this.cur; this.sel = null;
+      if (q.kind === 'order') { this.resp[q.id] = {}; this.save(q); } else this.setSlots({});
+    },
+
+    /* ---- match / code_gap: blokni katakka qo'yish ---- */
+    placeSlot(blockId, slotId) {
+      const s = { ...this.slots() };
+      for (const k of Object.keys(s)) if (s[k] === blockId) delete s[k];   // boshqa joydan olinadi
+      if (slotId) s[slotId] = blockId;                                     // band bo'lsa, eskisi bankka qaytadi
+      this.setSlots(s);
+    },
+    blockClick(id) { this.sel = this.sel === id ? null : id; },
+    slotClick(slotId) {
+      const s = this.slots();
+      if (this.sel) { this.placeSlot(this.sel, slotId); this.sel = null; return; }
+      if (s[slotId]) this.placeSlot(s[slotId], null);                       // bosib chiqarib olish
+    },
+
+    /* ---- categorize ---- */
+    catBlocks(catId) { const s = this.slots(), q = this.cur; return q.blocks.filter(b => (b.id in q.prefilled ? q.prefilled[b.id] === catId : s[b.id] === catId)); },
+    isLocked(id) { return id in this.cur.prefilled; },
+    placeCat(blockId, catId) {
+      if (this.isLocked(blockId)) return;
+      const s = { ...this.slots() };
+      if (catId) s[blockId] = catId; else delete s[blockId];
+      this.setSlots(s);
+    },
+    catClick(catId) { if (this.sel) { this.placeCat(this.sel, catId); this.sel = null; } },
+    catBlockClick(id) { if (this.isLocked(id)) return; if (this.sel) { this.placeCat(this.sel, null); this.sel = null; } else this.placeCat(id, null); },
+
+    /* ---- order ---- */
+    orderList() { const r = this.resp[this.cur.id] || {}; return r.order && r.order.length ? r.order : this.cur.blocks.map(b => b.id); },
+    setOrder(list) { this.resp[this.cur.id] = { order: list }; this.save(this.cur); },
+    moveOrder(idx, d) { const l = [...this.orderList()], j = idx + d; if (j < 0 || j >= l.length) return; [l[idx], l[j]] = [l[j], l[idx]]; this.setOrder(l); },
+    moveTo(id, idx) { const l = this.orderList().filter(x => x !== id); l.splice(idx, 0, id); this.setOrder(l); },
+    orderClick(id) {
+      if (!this.sel) { this.sel = id; return; }
+      if (this.sel !== id) { const l = [...this.orderList()], a = l.indexOf(this.sel), b = l.indexOf(id); [l[a], l[b]] = [l[b], l[a]]; this.setOrder(l); }
+      this.sel = null;
+    },
+
+    /* ---- sudrab tashlash (sichqoncha va barmoq: Pointer Events) ---- */
+    dragStart(e, id) {
+      if (e.button !== undefined && e.button !== 0) return;
+      const el = e.currentTarget;
+      this.drag = { id, el, x: e.clientX, y: e.clientY, on: false, ghost: null };
+      const move = ev => this.dragMove(ev), up = ev => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); this.dragEnd(ev); };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+    },
+    dragMove(e) {
+      const d = this.drag; if (!d) return;
+      if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) {
+        d.on = true; d.ghost = d.el.cloneNode(true); d.ghost.classList.add('ghost'); document.body.appendChild(d.ghost); document.body.classList.add('dragging');
+      }
+      if (!d.on) return;
+      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+      const t = document.elementFromPoint(e.clientX, e.clientY), z = t && t.closest('[data-drop]');
+      this.hot = z ? z.dataset.drop : null;
+    },
+    dragEnd(e) {
+      const d = this.drag; this.drag = null; if (!d) return;
+      if (!d.on) return;                                   // oddiy bosish — @click ishlaydi
+      d.ghost.remove(); document.body.classList.remove('dragging'); this.hot = null;
+      d.el.addEventListener('click', ev => ev.stopImmediatePropagation(), { once: true, capture: true });   // sudrashdan keyingi "click" ni yutamiz
+      const t = document.elementFromPoint(e.clientX, e.clientY), z = t && t.closest('[data-drop]');
+      if (!z) return;
+      const k = z.dataset.drop, q = this.cur; this.sel = null;
+      if (q.kind === 'order') { if (k.startsWith('o:')) this.moveTo(d.id, parseInt(k.slice(2))); return; }
+      if (q.kind === 'categorize') { this.placeCat(d.id, k.startsWith('c:') ? k.slice(2) : null); return; }
+      this.placeSlot(d.id, k.startsWith('s:') ? k.slice(2) : null);
+    },
+    hl(code) { try { return hljs.highlight(code, { language: 'python' }).value; } catch (e) { return code.replace(/</g, '&lt;'); } },
+    lineNums(code) { return code.split('\n').map((_, k) => k + 1).join('<br>'); },
+    isCode(t) { return t.includes('\n') || /^(def |for |if |while |print\(|try:|[A-Za-z_][\w.]*(\[.*\])?\s*=|[A-Za-z_][\w.]*\(|[A-Za-z_][\w.]*\[)/.test(t); },
+  };
+}
+</script>

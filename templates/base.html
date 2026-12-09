@@ -2,15 +2,17 @@
 <html lang="uz">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6C3BFF">
   <title>{% block title %}Bilimdon{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='26' fill='%236C3BFF'/><text x='50' y='72' font-size='62' text-anchor='middle'>🧠</text></svg>">
   <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <script>
-    // Dizayn tokenlari (CSS o'zgaruvchilari) Tailwind'ga ulangan
+    // Dizayn tokenlari (CSS o'zgaruvchilari) Tailwind'ga ulangan: bg-brand/20, text-ok-dark, bg-soft ...
     tailwind.config = {
       darkMode: 'class',
       theme: { extend: {
@@ -20,16 +22,16 @@
           ok: 'rgb(var(--c-ok) / <alpha-value>)', 'ok-dark': 'rgb(var(--c-ok-dark) / <alpha-value>)',
           bad: 'rgb(var(--c-bad) / <alpha-value>)', 'bad-dark': 'rgb(var(--c-bad-dark) / <alpha-value>)',
           ice: 'rgb(var(--c-ice) / <alpha-value>)',
-          surface: 'rgb(var(--c-bg) / <alpha-value>)', card: 'rgb(var(--c-card) / <alpha-value>)',
+          surface: 'rgb(var(--c-bg) / <alpha-value>)', card: 'rgb(var(--c-card) / <alpha-value>)', soft: 'rgb(var(--c-soft) / <alpha-value>)',
           ink: 'rgb(var(--c-ink) / <alpha-value>)', muted: 'rgb(var(--c-muted) / <alpha-value>)', line: 'rgb(var(--c-line) / <alpha-value>)',
         },
-        fontFamily: { kid: ['Baloo 2', 'Nunito', 'sans-serif'], ui: ['Inter', 'sans-serif'] },
-        borderRadius: { '2xl': '20px', '3xl': '24px' },
+        fontFamily: { kid: ['Baloo 2', 'Nunito', 'sans-serif'], ui: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+        borderRadius: { '2xl': '20px', '3xl': '24px', '4xl': '32px' },
       } },
     };
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
-  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/app.css?v=7">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %} min-h-screen">

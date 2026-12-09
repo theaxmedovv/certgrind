@@ -1,8 +1,10 @@
 """O'quvchi sessiyasi (o'qituvchining Django User sessiyasidan alohida kalit bilan)."""
 from functools import wraps
+from urllib.parse import quote
 
 from django.http import JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 
 from .models import Student
@@ -57,3 +59,29 @@ def student_required(view):
         return view(request, *args, **kwargs)
 
     return wrapper
+
+
+def shell(request, **ctx):
+    """Sahifa qaysi ramkada ochilishini aniqlaydi: o'quvchi kabineti yoki (sinab ko'rayotgan) o'qituvchi paneli.
+    Shablonlar `{% extends base_template %}` bilan foydalanadi (PCEP, Darslar)."""
+    student = current_student(request)
+    teacher = student is None and request.user.is_authenticated
+    return {"base_template": "teacher/base.html" if teacher else "student/base.html",
+            "student": student, "as_teacher": teacher, **ctx}
+
+
+def member_required(fallback):
+    """Sahifa faqat kirgan o'quvchi yoki o'qituvchi uchun; boshqalar o'quvchi kirish sahifasiga yuboriladi.
+    fallback — POST so'rovda kirgandan keyin qaytiladigan sahifa nomi (masalan, "pcep:home")."""
+
+    def decorator(view):
+        @wraps(view)
+        def wrapper(request, *args, **kwargs):
+            if current_student(request) or request.user.is_authenticated:
+                return view(request, *args, **kwargs)
+            nxt = request.get_full_path() if request.method == "GET" else reverse(fallback)
+            return redirect(f"{reverse('student_login')}?next={quote(nxt)}")
+
+        return wrapper
+
+    return decorator

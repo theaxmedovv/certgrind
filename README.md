@@ -1,9 +1,44 @@
-<<<<<<< HEAD
 # 🎯 Bilimdon
 
 Maktab o'quvchilari uchun real vaqtda ishlaydigan, ko'chirishga qarshi himoyali onlayn test-o'yin platformasi (Kahoot uslubida).
 
 **Texnologiyalar:** Python 3.12, Django 5, Django Channels + Daphne, Redis, PostgreSQL, Celery, Alpine.js, Tailwind CSS (CDN), Chart.js, openpyxl, qrcode.
+
+## Loyiha tuzilishi
+
+Hammasi **bitta Django loyihasi** (`config`) ichida, bitta baza va bitta login tizimi bilan ishlaydi:
+
+| Ilova | Vazifasi |
+|---|---|
+| `accounts` | O'qituvchi kirishi, sozlamalar, umumiy shablon teglari (`{% active %}`) va context processor |
+| `questions` | Fanlar, mavzular, savollar, sinflar, Excel import, test to'plamlari |
+| `rooms`, `quiz`, `stats` | Jonli test xonalari, o'yin jarayoni (WebSocket), natijalar va statistika |
+| `students` | O'quvchi hisobi, bosh sahifa, mashq testlari, profil; o'qituvchi uchun o'quvchilar ro'yxati |
+| `pcep` | PCEP (Python) sertifikatiga tayyorgarlik: modul testlari, aralash test, imtihon rejimi, savollar banki |
+| `lessons` | Python darslari: 22 ta dars, kodni brauzerda ishga tushirish, mini testlar, mashqlar va o'quvchi jarayoni |
+
+Manzillar:
+- **O'quvchi:** `/` (bosh sahifa), `/darslar/`, `/mashq/`, `/statistikam/`, `/profil/`, `/pcep/` — PCEP va darslar ham o'quvchi kabinetining bo'limlari (umumiy menyu bilan).
+- **O'qituvchi:** `/panel/...` — xonalar, savollar, o'quvchilar, **Python darslari** (`/panel/darslar/` — o'quvchilar jarayoni) va **PCEP bo'limi**: `/panel/pcep/` (natijalar), `/panel/pcep/savollar/` (savollar, Excel import/eksport, yordam).
+- Eski `/pcep/manage/...` manzillari avtomatik ravishda `/panel/pcep/savollar/...` ga yo'naltiriladi.
+
+Shablonlar: o'quvchi sahifalari `templates/student/base.html`, o'qituvchi sahifalari `templates/teacher/base.html` ramkasidan foydalanadi. PCEP sahifalari ham shu ramkalarga ulangan: o'qituvchi testni sinab ko'rsa, o'qituvchi paneli ichida ochiladi.
+
+## PCEP savollari
+- Panelda: *PCEP savollari → Yangi savol* (bitta-bitta) yoki *Excel import* (ko'plab). Shablon va qoidalar — *Yordam* sahifasida va `docs/pcep/SAVOL_QOSHISH.md` da.
+- Buyruqlar:
+```bash
+python manage.py import_pcep_excel savollar.xlsx --dry-run   # avval faqat tekshirish
+python manage.py import_pcep_excel savollar.xlsx             # Excel'dan yuklash (--update: mavjudlarini yangilash)
+python manage.py export_pcep_excel pcep_savollar.xlsx        # .xlsx ga eksport (tushuntirishlari bilan)
+python manage.py import_pcep                                 # JSON fayllardan boshlang'ich yuklash
+```
+
+## Python darslari
+- 22 ta dars: `print()` dan `*args, **kwargs` gacha. Mavzular tartibi [python.sariq.dev](https://python.sariq.dev/) «Dasturlash asoslari» kursiga mos; matnlar, misollar, testlar va mashqlar shu loyiha uchun yangidan yozilgan (qo'shimcha o'qish uchun sariq.dev va [w3schools.com/python](https://www.w3schools.com/python/) havolalari berilgan).
+- Har bir dars — `lessons/content/NN-slug.md` fayli (Markdown). Maxsus bloklar: ` ```python ` (ishga tushiriladigan kod), ` ```py ` (faqat ko'rsatish), ` ```output ` (natija), ` ```stdin ` (`input()` qiymatlari), ` ```quiz ` (mini test), ` ```solution ` (mashq yechimi). Format to'liq — `lessons/content.py` boshida.
+- Kod o'quvchining brauzerida ishlaydi ([Pyodide](https://pyodide.org/), `cdn.jsdelivr.net` dan yuklanadi — internet kerak), serverda hech qanday kod bajarilmaydi. 10 soniyadan uzun ishlagan kod (cheksiz tsikl) avtomatik to'xtatiladi.
+- Darsni tahrirlagandan keyin `pytest lessons` ni ishga tushiring: barcha misollar haqiqiy Python'da bajarilib, ` ```output ` bloklari va test javoblari bilan solishtiriladi.
 
 ## Mac'da o'rnatish
 
@@ -59,7 +94,7 @@ Telefonlar ulanishi uchun kompyuter va telefon bitta Wi-Fi'da bo'lsin; QR-kod `h
 ## O'quvchi hisobi
 - **Sinf kodi** (6 belgi) har sinf uchun avtomatik yaratiladi: *Sinflar* sahifasida ko'rinadi, o'qituvchi uni yangilashi va «tasdiqlash»ni yoqishi mumkin.
 - **Ro'yxatdan o'tish** `/royxat/`: sinf kodi → ism va familiya → shaxsiy login kodi (6–20 lotin harf/raqam, unikal, oddiy kodlar rad etiladi, ikki marta kiritiladi). Kod ochiq saqlanmaydi (HMAC xesh).
-- **Bosh sahifa:** 🎮 Guruh o'yini (faqat o'qituvchi xonasiga qo'shilish), 📝 Mashq testi, 🐍 PCEP, 📊 Statistikam. **Profil** `/profil/`: kartalar, o'sish grafigi, urinishlar tarixi, kuchli/zaif mavzular, nishonlar.
+- **Bosh sahifa:** 📚 Python darslari (davom ettirish va jarayon), 🎮 Guruh o'yini (faqat o'qituvchi xonasiga qo'shilish), 📝 Mashq testi, 🐍 PCEP, 📊 Statistikam. **Profil** `/profil/`: kartalar, o'sish grafigi, urinishlar tarixi, kuchli/zaif mavzular, nishonlar.
 - **Mashq testi** `/mashq/`: mavzular, 10–100 savol, o'rganish rejimi, ixtiyoriy taymer, «Zaif mavzularim bo'yicha mashq». O'qituvchi sinf uchun yoqadi/o'chiradi va mavzularni ochib-yopadi (*Sinflar → Mashq sozlamalari*).
 - **O'qituvchi:** *O'quvchilar* (jadval, tasdiq kutayotganlar, o'quvchi tafsiloti, «takror ism») va *Sinf tahlili*.
 
@@ -115,7 +150,3 @@ Takroriy importda mavjud mavzu, savol va to'plamlar qayta yaratilmaydi; xatoli q
 - Taqsimot usullari: teng (qoldiq tasodifiy mavzularga), proporsional, oxirgi mavzuga urg'u (40%), to'liq tasodifiy. Jami doim tanlangan songa aynan teng; mavzuda savol yetmasa ortgan qism boshqalarga o'tadi; hech bir mavzu 0 olmaydi (son mavzulardan kam bo'lgan holat bundan mustasno).
 - Qo'lda [−]/[+] — farq qulflanmagan mavzulardan olinadi/qo'shiladi, o'zgargan mavzu 🔒 bo'ladi; «Avtomatikka qaytarish» qulflarni olib tashlaydi. Qo'lda sozlangan taqsimot to'plamda saqlanadi va «Qayta aralashtirish» da ham o'zgarmaydi.
 - «Barcha to'plamlarni yaratish» zinapoyasiga «barcha mavzular → 100 ta» qo'shilgan. Xona yaratishda vaqt tavsiyasi: har savolga ~30 soniya.
-=======
-# certgrind
-sertifikat uchun mashq
->>>>>>> c4b84e7f77e7b281fe34e7e44dcc82923fce7c92

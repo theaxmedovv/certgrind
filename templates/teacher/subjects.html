@@ -50,7 +50,7 @@
         </details>
       </div>
       <div class="flex h-2 rounded-full overflow-hidden bg-line mt-3" title="oson {{ t.easy }} · o'rta {{ t.medium }} · qiyin {{ t.hard }}">
-        <div class="bg-ok" style="width:{{ t.pe }}%"></div><div class="bg-sun" style="width:{{ t.pm }}%"></div><div class="bg-bad" style="width:{{ t.ph }}%"></div>
+        <div class="bg-ok" style="width:{{ t.pe|floatformat:"0u" }}%"></div><div class="bg-sun" style="width:{{ t.pm|floatformat:"0u" }}%"></div><div class="bg-bad" style="width:{{ t.ph|floatformat:"0u" }}%"></div>
       </div>
       <div class="flex justify-between text-[11px] muted mt-1"><span>oson {{ t.easy }}</span><span>o'rta {{ t.medium }}</span><span>qiyin {{ t.hard }}</span></div>
       <a href="{% url 'question_list' %}?topic={{ t.pk }}" class="text-brand text-xs font-bold mt-2 inline-block">Savollarni ko'rish →</a>

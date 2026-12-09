@@ -10,7 +10,10 @@ urlpatterns = [
     path("panel/", include("questions.urls")),
     path("panel/", include("stats.urls")),
     path("panel/", include("students.teacher_urls")),
-    path("pcep/", include("pcep.urls")),
+    # PCEP: o'quvchi qismi /pcep/..., o'qituvchi qismi /panel/pcep/... (pcep/urls.py)
+    path("", include("pcep.urls")),
+    # Python darslari: o'quvchi /darslar/..., o'qituvchi /panel/darslar/ (lessons/urls.py)
+    path("", include("lessons.urls")),
     path("", include("students.urls")),
     path("", include("quiz.urls")),
 ]

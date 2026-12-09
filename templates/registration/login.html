@@ -1,26 +1,47 @@
 {% extends "base.html" %}
 {% block title %}O'qituvchi kirishi — Bilimdon{% endblock %}
-{% block body_class %}bg-surface text-ink font-ui{% endblock %}
+{% block body_class %}bg-surface text-ink font-ui t-app{% endblock %}
 {% block body %}
 <div class="min-h-screen grid lg:grid-cols-2">
-  <div class="hidden lg:flex bg-student-anim kid items-center justify-center p-10">
-    <div class="text-center space-y-4">
-      <div class="text-8xl anim-bob">🧠</div>
-      <div class="font-kid font-extrabold text-6xl">Bilimdon</div>
-      <p class="text-xl font-semibold opacity-90 max-w-sm">Sinfingiz uchun jonli, quvnoq va halol test-o'yinlar yarating</p>
+  <!-- chap: tanishtiruv -->
+  <div class="hidden lg:flex bg-student-anim relative overflow-hidden items-center justify-center p-12">
+    <div class="max-w-md space-y-8">
+      <div class="flex items-center gap-3">
+        {% include "partials/logo.html" with cls="!w-14 !h-14 !rounded-[20px]" %}
+        <span><span class="brand-word text-5xl block">Bilimdon</span><span class="text-sm font-semibold opacity-80">O'qituvchi paneli</span></span>
+      </div>
+      <p class="text-2xl font-bold leading-snug">Sinfingiz uchun jonli, quvnoq va halol test-o'yinlar yarating.</p>
+      <ul class="space-y-4 text-[15px] font-semibold">
+        <li class="flex items-start gap-3"><span class="w-9 h-9 rounded-xl bg-white/15 grid place-items-center flex-none"><i data-lucide="door-open" class="w-5 h-5"></i></span><span>Jonli test xonalari — o'quvchilar kod bilan kiradi, natijalar darhol ko'rinadi</span></li>
+        <li class="flex items-start gap-3"><span class="w-9 h-9 rounded-xl bg-white/15 grid place-items-center flex-none"><i data-lucide="chart-pie" class="w-5 h-5"></i></span><span>Mavzular bo'yicha tahlil — sinf qaysi joyda qiynalayotganini ko'rasiz</span></li>
+        <li class="flex items-start gap-3"><span class="w-9 h-9 rounded-xl bg-white/15 grid place-items-center flex-none"><i data-lucide="code-xml" class="w-5 h-5"></i></span><span>PCEP sertifikatiga tayyorgarlik — o'quvchilarning Python bo'yicha natijalari bir panelda</span></li>
+      </ul>
     </div>
   </div>
-  <div class="flex items-center justify-center p-6">
-    <form method="post" class="card p-8 w-full max-w-sm space-y-4 page-in">
+
+  <!-- o'ng: forma -->
+  <div class="flex flex-col items-center justify-center p-6">
+    <a href="/" class="lg:hidden flex items-center gap-2.5 mb-6">{% include "partials/logo.html" with cls="!w-11 !h-11" %}<span class="brand-word text-3xl">Bilimdon</span></a>
+    <form method="post" class="card p-7 sm:p-8 w-full max-w-sm space-y-4 page-in">
       {% csrf_token %}
-      <h1 class="text-2xl font-extrabold">👩‍🏫 O'qituvchi kirishi</h1>
-      {% if form.errors %}<p class="text-bad-dark dark:text-bad text-sm font-semibold">Login yoki parol noto'g'ri.</p>{% endif %}
-      <input name="username" placeholder="Login" autofocus class="input" required aria-label="Login">
-      <input name="password" type="password" placeholder="Parol" class="input" required aria-label="Parol">
+      <div>
+        <h1 class="text-2xl font-extrabold">Xush kelibsiz! 👋</h1>
+        <p class="muted text-sm mt-1">O'qituvchi hisobingizga kiring</p>
+      </div>
+      {% if form.errors %}<div class="rounded-xl bg-bad/10 border border-bad/40 text-bad-dark dark:text-bad text-sm font-semibold px-3 py-2 flex items-center gap-2"><i data-lucide="circle-alert" class="w-4 h-4 flex-none"></i> Login yoki parol noto'g'ri.</div>{% endif %}
+      <label class="block"><span class="text-sm font-semibold">Login</span>
+        <span class="relative block mt-1"><i data-lucide="user" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"></i>
+          <input name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autofocus class="input !pl-9" required></span></label>
+      <label class="block" x-data="{ show: false }"><span class="text-sm font-semibold">Parol</span>
+        <span class="relative block mt-1"><i data-lucide="lock" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"></i>
+          <input name="password" type="password" :type="show ? 'text' : 'password'" autocomplete="current-password" class="input !pl-9 !pr-11" required>
+          <button type="button" @click="show = !show" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg muted hover:text-brand" :aria-label="show ? 'Parolni yashirish' : 'Parolni ko\'rsatish'">
+            <span x-show="!show"><i data-lucide="eye" class="w-4 h-4"></i></span><span x-show="show" x-cloak><i data-lucide="eye-off" class="w-4 h-4"></i></span>
+          </button></span></label>
       <input type="hidden" name="next" value="{{ next }}">
-      <button class="btn-3d btn-brand w-full">Kirish</button>
-      <a href="/" class="block text-center text-sm muted hover:underline">O'quvchi sifatida kirish →</a>
+      <button class="btn-3d btn-brand w-full">Kirish <i data-lucide="arrow-right" class="w-4 h-4"></i></button>
     </form>
+    <a href="{% url 'student_login' %}" class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold muted hover:text-brand"><i data-lucide="graduation-cap" class="w-4 h-4"></i> O'quvchi sifatida kirish</a>
   </div>
 </div>
 {% endblock %}

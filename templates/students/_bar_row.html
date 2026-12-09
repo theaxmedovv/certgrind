@@ -9,7 +9,7 @@
     </span>
   </div>
   <div class="h-3 rounded-full bg-line overflow-hidden mt-1" role="progressbar" aria-valuenow="{{ r.percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ r.label }}">
-    <div class="h-full rounded-full {% if r.status == 'strong' %}bg-ok{% elif r.status == 'medium' %}bg-sun{% elif r.status == 'weak' %}bg-bad{% else %}bg-slate-300{% endif %}" style="width: {{ r.percent }}%"></div>
+    <div class="h-full rounded-full {% if r.status == 'strong' %}bg-ok{% elif r.status == 'medium' %}bg-sun{% elif r.status == 'weak' %}bg-bad{% else %}bg-slate-300{% endif %}" style="width: {{ r.percent|floatformat:"0u" }}%"></div>
   </div>
   <div class="text-xs muted mt-0.5">{{ r.status_label }} · {{ r.correct }}/{{ r.answered }} ta to'g'ri javob</div>
   {% if r.struggling %}

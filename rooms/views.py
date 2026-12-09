@@ -81,8 +81,30 @@ def dashboard(request):
                 "avg": round(avg) if avg else 0,
             },
             "hard_topics": hard,
+            "live_rooms": rooms.exclude(status=Room.Status.FINISHED).count(),
+            "pcep": _pcep_summary(),
         },
     )
+
+
+def _pcep_summary():
+    """Bosh sahifadagi PCEP kartasi: o'quvchilarning so'nggi 7 kundagi faolligi."""
+    from datetime import timedelta
+
+    from pcep.models import PcepAttempt, PcepQuestion
+    from pcep.services import PASS_PERCENT
+
+    done = PcepAttempt.objects.filter(student__isnull=False, finished_at__isnull=False)
+    week = done.filter(finished_at__gte=timezone.now() - timedelta(days=7))
+    agg = week.aggregate(avg=Avg("percent"))
+    return {
+        "week": week.count(),
+        "week_students": week.values("student").distinct().count(),
+        "students": done.values("student").distinct().count(),
+        "avg": round(agg["avg"]) if agg["avg"] is not None else None,
+        "passed": week.filter(percent__gte=PASS_PERCENT).count(),
+        "questions": PcepQuestion.objects.count(),
+    }
 
 
 @login_required

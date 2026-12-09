@@ -1,17 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Bilimdon{% endblock %}
+{% block title %}Bilimdon — bilimingni sinab ko'r{% endblock %}
 {% block body_class %}bg-student-anim kid{% endblock %}
 {% block body %}
 <div class="floaters" aria-hidden="true">
   {% for s in "★✦◆●★▲■" %}<span style="left:{% widthratio forloop.counter 8 100 %}%;top:{% widthratio forloop.counter0 6 80 %}%;animation-delay:-{{ forloop.counter }}s">{{ s }}</span>{% endfor %}
 </div>
-<div class="relative z-10 min-h-screen flex flex-col items-center justify-center p-4 page-in">
-  <div class="font-kid font-extrabold text-6xl drop-shadow-lg mb-2 flex items-center gap-2"><span class="anim-bob inline-block">🧠</span> Bilimdon</div>
-  <p class="opacity-90 font-semibold mb-6">Bilimingni sinab ko'r, g'olib bo'l! 🏆</p>
-  <div class="bg-white text-slate-800 rounded-3xl shadow-2xl p-6 w-full max-w-sm space-y-3">
-    <a href="{% url 'student_login' %}" class="btn-3d btn-brand w-full text-xl py-4">Kirish →</a>
-    <a href="{% url 'student_register' %}" class="btn-3d btn-sun w-full text-lg py-3">✨ Ro'yxatdan o'tish</a>
-    <p class="text-center text-sm pt-1"><a href="{% url 'login' %}" class="text-slate-500 underline">O'qituvchi kirishi</a></p>
+<div class="relative z-10 min-h-screen flex flex-col items-center justify-center px-4 py-10 page-in">
+  <div class="flex items-center gap-3 mb-3">
+    {% include "partials/logo.html" with cls="!w-16 !h-16 !rounded-[22px] anim-bob" %}
+    <span class="brand-word text-6xl drop-shadow-lg">Bilimdon</span>
   </div>
+  <p class="opacity-90 font-semibold text-lg mb-7 text-center">Bilimingni sinab ko'r, g'olib bo'l! 🏆</p>
+
+  <div class="bg-white text-slate-800 rounded-[28px] shadow-2xl p-6 w-full max-w-sm">
+    <div class="space-y-3">
+      <a href="{% url 'student_login' %}" class="btn-3d btn-brand w-full text-xl py-4">Kirish <i data-lucide="arrow-right" class="w-5 h-5"></i></a>
+      <a href="{% url 'student_register' %}" class="btn-3d btn-sun w-full text-lg py-3"><i data-lucide="sparkles" class="w-5 h-5"></i> Ro'yxatdan o'tish</a>
+    </div>
+    <div class="grid grid-cols-3 gap-2 mt-5 pt-5 border-t border-slate-100 text-center">
+      <div><span class="icon-chip sm ic-brand mx-auto"><i data-lucide="zap"></i></span><div class="text-xs font-extrabold mt-1.5">Jonli testlar</div></div>
+      <div><span class="icon-chip sm ic-ok mx-auto"><i data-lucide="dumbbell"></i></span><div class="text-xs font-extrabold mt-1.5">Mashqlar</div></div>
+      <div><span class="icon-chip sm ic-sky mx-auto"><i data-lucide="code-xml"></i></span><div class="text-xs font-extrabold mt-1.5">PCEP Python</div></div>
+    </div>
+  </div>
+  <a href="{% url 'login' %}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold opacity-80 hover:opacity-100"><i data-lucide="briefcase" class="w-4 h-4"></i> O'qituvchi kirishi</a>
 </div>
 {% endblock %}
