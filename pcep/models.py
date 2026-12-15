@@ -4,10 +4,14 @@ from django.db import models
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .fingerprint import question_fingerprint
+from .fingerprint import OFFICIAL_MODULES, question_fingerprint
 
 
 class PcepModule(models.Model):
+    # PCEP imtihonining rasmiy modullari. 5 va undan kattasi — o'qituvchi qo'shgan qo'shimcha modul (pcep/modules.py):
+    # o'z modul testi bor, lekin aralash test va imtihonga kirmaydi.
+    OFFICIAL = OFFICIAL_MODULES     # (1, 2, 3, 4)
+
     number = models.PositiveSmallIntegerField("Modul raqami", unique=True)
     title = models.CharField("Nomi", max_length=200)
     exam_weight = models.PositiveSmallIntegerField("Imtihondagi ulushi (%)")
@@ -19,6 +23,10 @@ class PcepModule(models.Model):
 
     def __str__(self):
         return f"{self.number}-modul · {self.title}"
+
+    @property
+    def is_extra(self):
+        return self.number not in self.OFFICIAL
 
 
 class PcepQuestion(models.Model):
@@ -57,8 +65,9 @@ class PcepQuestion(models.Model):
         return f"[{self.bank} {self.source_ref}] {self.text[:60]}"
 
     def compute_fingerprint(self):
-        """Import bilan bir xil formula: sha256(bank | matn | kod) (interaktivda kod o'rniga interaction JSON)."""
-        return question_fingerprint(self.bank, self.text, self.code, self.question_type, self.interaction)
+        """Import bilan bir xil formula: sha256(to'plam | matn | kod) (interaktivda kod o'rniga interaction JSON)."""
+        module = self.module.number if self.module_id else None
+        return question_fingerprint(self.bank, self.text, self.code, self.question_type, self.interaction, module)
 
     def clean(self):
         """Admin/forma uchun: takror bo'lsa tushunarli xato, aks holda fingerprint yangilanadi."""

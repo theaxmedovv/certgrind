@@ -36,6 +36,8 @@ def _row(key, kind, label, answered, correct, recent=None, extra=None):
 
 
 def _pcep_label(section):
+    if section.isdigit():      # bo'limsiz savol (qo'shimcha modul): kalit — modul raqami
+        return f"{section}-modul"
     name = pcep_services.SECTION_NAMES.get(section, "")
     return f"{section} · {name}" if name else section
 

@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from pcep.excel_io import questions_workbook, template_workbook
 from pcep.export import export_fields, filter_questions
+from pcep.modules import module_numbers
 from pcep.question_service import BANKS, TYPES
 
 
@@ -17,7 +18,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("output", help="chiqish fayli (.xlsx)")
         parser.add_argument("--bank", choices=BANKS)
-        parser.add_argument("--module", type=int, choices=[1, 2, 3, 4])
+        parser.add_argument("--module", type=int, help="modul raqami (1–4 yoki qo'shimcha modul)")
         parser.add_argument("--type", choices=TYPES, dest="qtype")
         parser.add_argument("--template", action="store_true", help="savollar o'rniga o'qituvchi shablonini yozadi")
 
@@ -25,10 +26,10 @@ class Command(BaseCommand):
         if not str(opts["output"]).lower().endswith(".xlsx"):
             raise CommandError("Chiqish fayli .xlsx bilan tugashi kerak")
         if opts["template"]:
-            template_workbook().save(opts["output"])
+            template_workbook(modules=module_numbers()).save(opts["output"])
             self.stdout.write(self.style.SUCCESS(f"Shablon -> {opts['output']}"))
             return
         questions = filter_questions(opts["bank"], opts["module"], opts["qtype"])
-        wb = questions_workbook(export_fields(questions))
+        wb = questions_workbook(export_fields(questions), modules=module_numbers())
         wb.save(opts["output"])
         self.stdout.write(self.style.SUCCESS(f"{len(questions)} ta savol -> {opts['output']}"))

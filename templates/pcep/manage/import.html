@@ -17,13 +17,34 @@
       <a href="{% url 'pcep:manage_template' %}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Shablon</a>
       <a href="{% url 'pcep:manage_export' %}" class="btn-3d btn-ghost sm"><i data-lucide="database" class="w-4 h-4"></i> Mavjud savollar</a>
     </div>
-    <form method="post" enctype="multipart/form-data" x-data="{ over: false, name: '', busy: false }" @submit="busy = true">
+    <form method="post" enctype="multipart/form-data" x-data="{ over: false, name: '', busy: false, joy: '{{ target|escapejs }}', newOpen: false }" @submit="busy = true">
       {% csrf_token %}
       <input type="hidden" name="action" value="check">
-      <div class="space-y-2 mb-3 text-sm">
+      <fieldset class="mb-4 min-w-0">{# fieldset brauzerda o'z-o'zidan min-content: kesilgan (truncate) nomlar kartadan chiqib ketmasin #}
+        <legend class="font-extrabold text-sm mb-2">1. Savollar qayerga qo'shilsin? <span class="text-bad">*</span></legend>
+        <div class="space-y-1.5 text-sm max-h-[22rem] overflow-y-auto scroll-thin pr-1">
+          <label class="flex gap-2 items-start rounded-xl border p-2 cursor-pointer" :class="joy === 'fayl' ? 'border-brand bg-brand/5' : 'border-line'">
+            <input type="radio" name="qayerga" value="fayl" x-model="joy" required class="mt-1">
+            <span><b>Fayldagidek</b><br><span class="muted text-xs">Har qatordagi Bank va Modul ustuni bo'yicha (bir faylda bir nechta modul bo'lsa)</span></span></label>
+          {% for t in targets %}
+          <label class="flex gap-2 items-start rounded-xl border p-2 cursor-pointer" :class="joy === '{{ t.value }}' ? 'border-brand bg-brand/5' : 'border-line'">
+            <input type="radio" name="qayerga" value="{{ t.value }}" x-model="joy" required class="mt-1">
+            <span class="min-w-0"><b>{{ t.label }}</b>{% if t.extra %} <span class="pill pill-sun">qo'shimcha</span>{% endif %} <span class="muted text-xs">· {{ t.n }} ta savol</span><br><span class="muted text-xs block truncate" title="{{ t.title }}">{{ t.title }}</span></span></label>
+          {% endfor %}
+        </div>
+        <button type="button" class="text-sm font-bold text-brand hover:underline mt-2" @click="newOpen = !newOpen"><span x-text="newOpen ? '−' : '+'"></span> Yangi modul qo'shish</button>
+        <div x-show="newOpen" x-cloak class="mt-2 flex gap-2">
+          <input name="title" form="new-module" maxlength="200" required placeholder="Yangi modul nomi" class="input flex-1 min-w-0" aria-label="Yangi modul nomi">
+          <button form="new-module" class="btn-3d btn-brand sm">Qo'shish</button>
+        </div>
+        <p class="text-xs muted mt-2" x-show="joy && joy !== 'fayl'" x-cloak>Hamma savollar shu yerga qo'shiladi: fayldagi Bank va Modul ustunlari e'tiborga olinmaydi, Bo'lim saqlanadi.</p>
+      </fieldset>
+      <div class="font-extrabold text-sm mb-2">2. Qanday yuklansin?</div>
+      <div class="space-y-2 mb-4 text-sm">
         <label class="flex gap-2 items-start rounded-xl border border-line p-2 cursor-pointer"><input type="radio" name="mode" value="create" {% if mode != "update" %}checked{% endif %} class="mt-1"><span><b>Faqat yangilarini qo'sh</b><br><span class="muted">Bazada bor savollarga tegilmaydi (takror deb o'tkaziladi).</span></span></label>
         <label class="flex gap-2 items-start rounded-xl border border-line p-2 cursor-pointer"><input type="radio" name="mode" value="update" {% if mode == "update" %}checked{% endif %} class="mt-1"><span><b>Mavjudlarini ham yangila</b><br><span class="muted">Bank + modul + № bir xil savol yangilanadi. Faqat faylda ustuni bor maydonlar o'zgaradi.</span></span></label>
       </div>
+      <div class="font-extrabold text-sm mb-2">3. Fayl</div>
       <label @dragover.prevent="over=true" @dragleave="over=false" @drop.prevent="over=false; $refs.f.files = $event.dataTransfer.files; name=$refs.f.files[0].name"
              class="block border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition" :class="over ? 'border-brand bg-brand/10' : 'border-line hover:border-brand'">
         <i data-lucide="file-spreadsheet" class="w-10 h-10 mx-auto text-brand"></i>
@@ -33,6 +54,7 @@
       </label>
       <button class="btn-3d btn-brand w-full mt-3" :class="busy && 'opacity-60 pointer-events-none'" x-text="busy ? 'Tekshirilmoqda…' : 'Tekshirish'"></button>
     </form>
+    <form id="new-module" method="post" action="{% url 'pcep:manage_modules' %}" class="hidden">{% csrf_token %}<input type="hidden" name="next" value="import"></form>
   </section>
 
   <section class="lg:col-span-2 min-w-0">
@@ -48,6 +70,7 @@
         {% else %}
           <div class="text-3xl mb-1">🎉</div>
           <h2 class="text-lg font-extrabold">Yuklash tugadi</h2>
+          <p class="text-sm muted font-semibold">Qayerga: {{ target_label }}</p>
         {% endif %}
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 text-center">
           <div class="rounded-2xl bg-ok/15 p-3"><div class="text-2xl font-extrabold num">{{ report.created }}</div><div class="text-xs muted">yangi</div></div>
@@ -57,7 +80,7 @@
           <div class="rounded-2xl bg-bad/15 p-3"><div class="text-2xl font-extrabold num">{{ failed_rows|length }}</div><div class="text-xs muted">xato</div></div>
         </div>
         <div class="flex flex-wrap gap-2 mt-4">
-          {% if failed_rows %}<a href="{% url 'pcep:manage_import_errors' token %}?mode={{ mode }}" class="btn-3d btn-brand sm"><i data-lucide="download" class="w-4 h-4"></i> Xatoli qatorlarni Excel'da yuklab olish</a>{% endif %}
+          {% if failed_rows %}<a href="{% url 'pcep:manage_import_errors' token %}?mode={{ mode }}&amp;qayerga={{ target|urlencode }}" class="btn-3d btn-brand sm"><i data-lucide="download" class="w-4 h-4"></i> Xatoli qatorlarni Excel'da yuklab olish</a>{% endif %}
           <a href="{% url 'pcep:manage_import' %}" class="btn-3d btn-ghost sm">Yana yuklash</a>
         </div>
       </div>
@@ -75,6 +98,7 @@
       <div x-data="{ filter: 'all', open: null }">
         <div class="card p-5 mb-4">
           <h2 class="text-lg font-extrabold">Tekshiruv natijasi: «{{ filename }}»</h2>
+          <div class="text-sm font-semibold mb-1">Qayerga: <span class="text-brand">{{ target_label }}</span></div>
           <div class="text-sm muted">{{ summary.total }} ta qator o'qildi{% if skipped_samples %} · {{ skipped_samples }} ta NAMUNA qatori o'tkazib yuborildi{% endif %}. Hozircha baza o'zgarmadi.</div>
           {% for w in file_warnings %}<div class="text-xs mt-1 text-sun-dark">⚠ {{ w }}</div>{% endfor %}
           <div class="flex flex-wrap gap-2 mt-3 text-sm font-semibold">
@@ -126,13 +150,14 @@
           <input type="hidden" name="action" value="confirm">
           <input type="hidden" name="token" value="{{ token }}">
           <input type="hidden" name="mode" value="{{ mode }}">
+          <input type="hidden" name="qayerga" value="{{ target }}">
           {% if summary.error %}
           <label class="flex gap-2 items-start text-sm cursor-pointer"><input type="checkbox" name="only_valid" value="1" checked class="mt-1">
             <span><b>Faqat to'g'rilarini yuklash</b> — xatoli {{ summary.error }} ta qator o'tkazib yuboriladi.<br><span class="muted">Belgini olib tashlasangiz, bitta xato bo'lsa ham hech narsa yuklanmaydi.</span></span></label>
           {% endif %}
           <div class="flex flex-wrap items-center gap-3">
             <button class="btn-3d btn-brand" {% if not summary.importable %}disabled{% endif %}>Tasdiqlab yuklash ({{ summary.importable }} ta)</button>
-            {% if summary.error %}<a href="{% url 'pcep:manage_import_errors' token %}?mode={{ mode }}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Xatolarni Excel'da yuklab olish</a>{% endif %}
+            {% if summary.error %}<a href="{% url 'pcep:manage_import_errors' token %}?mode={{ mode }}&amp;qayerga={{ target|urlencode }}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Xatolarni Excel'da yuklab olish</a>{% endif %}
             <a href="{% url 'pcep:manage_import' %}" class="text-sm muted hover:underline">Bekor qilish</a>
           </div>
           {% if not summary.importable %}<p class="text-sm muted">Yuklanadigan yangi yoki yangilanadigan savol yo'q.</p>{% endif %}

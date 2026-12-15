@@ -148,8 +148,9 @@ def _put(cell, value):
         cell.value = value
 
 
-def questions_workbook(rows, extra_sheets=True):
-    """rows: fields lug'atlari ro'yxati (decompile_question natijasi). Savollar + Qiymatlar + Bo'limlar varaqlari."""
+def questions_workbook(rows, extra_sheets=True, modules=None):
+    """rows: fields lug'atlari ro'yxati (decompile_question natijasi). Savollar + Qiymatlar + Bo'limlar varaqlari.
+    modules: «Modul» ustuni ro'yxatidagi raqamlar (qo'shimcha modullar bilan); berilmasa rasmiy 1–4."""
     wb = Workbook()
     ws = wb.active
     ws.title = SHEET
@@ -173,7 +174,8 @@ def questions_workbook(rows, extra_sheets=True):
     if extra_sheets:
         wv = wb.create_sheet("Qiymatlar")
         ranges = {}
-        for j, (k, vals) in enumerate(LISTS.items(), start=1):
+        lists = {**LISTS, "module": list(modules)} if modules else LISTS
+        for j, (k, vals) in enumerate(lists.items(), start=1):
             wv.cell(1, j, HEADERS[k]).font = Font(bold=True)
             for i, v in enumerate(vals, start=2):
                 wv.cell(i, j, v)
@@ -305,12 +307,12 @@ def _instruction_sheet(wb):
     return ws
 
 
-def template_workbook():
+def template_workbook(modules=None):
     """Teacher shabloni: Ko'rsatma + Savollar (NAMUNA qatorlari) + Qiymatlar + Bo'limlar. Sarlavhalarga izoh (kursor ustida) qo'shilgan."""
     from openpyxl.comments import Comment
     from . import guide
     from .template_samples import SAMPLES
-    wb = questions_workbook(SAMPLES)
+    wb = questions_workbook(SAMPLES, modules=modules)
     ws = wb[SHEET]
     for j, (k, _h) in enumerate(COLUMNS, start=1):
         when, note = guide.COLUMN_INFO[k]

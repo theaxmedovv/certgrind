@@ -1,0 +1,82 @@
+{% extends "teacher/base.html" %}
+{% block title %}{{ c.name }} — baholash jadvali{% endblock %}
+{% block content %}
+<a href="{% url 'journal:index' %}" class="text-sm muted hover:underline">← Sinflar</a>
+<div class="flex flex-wrap items-center gap-3 mt-1 mb-4">
+  <h1 class="text-2xl font-extrabold">{{ c.name }}: baholash jadvali</h1>
+  <span class="journal-status text-sm font-semibold" data-status role="status"></span>
+</div>
+
+<div class="card p-4 sm:p-5 mb-4 space-y-3">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    <span>Katakchani bosib ro'yxatdan tanlang:</span>
+    <span class="whitespace-nowrap"><span class="mark-key is-g">Yashil</span> = a'lo</span>
+    <span class="whitespace-nowrap"><span class="mark-key is-y">Sariq</span> = o'rtacha</span>
+    <span class="whitespace-nowrap"><span class="mark-key is-r">Qizil</span> = o'ta yomon</span>
+  </div>
+  <form method="get" class="flex flex-wrap items-center gap-3">
+    <span class="font-extrabold text-lg">Sana: <span class="num">{{ day|date:"d.m.Y" }}</span></span>
+    {# brauzer sana maydonini o'z tilida (oy/kun/yil) ko'rsatadi, shu sabab maydon yashirin: tugma faqat taqvimni ochadi #}
+    <span class="relative inline-block">
+      <button type="button" class="chip" onclick="document.getElementById('sana').showPicker()">📅 Boshqa sana</button>
+      <input id="sana" type="date" name="sana" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" tabindex="-1" aria-hidden="true"
+             class="absolute left-0 bottom-0 w-px h-px opacity-0 pointer-events-none"
+             onchange="if (this.value >= '2020-01-01') this.form.submit()">
+    </span>
+    {% if day != today %}<a href="{% url 'journal:sheet' c.pk %}" class="chip">Bugunga qaytish</a>{% endif %}
+  </form>
+  <p class="text-sm muted">Umumiy natija avtomatik hisoblanadi: Yashil=2, Sariq=1, Qizil=0 ball; 4 ta bahoning o'rtachasi 1,5 va undan yuqori — Yashil, 0,6 dan past — Qizil, qolgani — Sariq.</p>
+</div>
+
+{% if recent %}
+<div class="flex flex-wrap items-center gap-2 mb-4 text-sm">
+  <span class="muted">Baholangan kunlar:</span>
+  {% for d in recent %}<a href="?sana={{ d|date:'Y-m-d' }}" class="chip num {% if d == day %}on{% endif %}">{{ d|date:"d.m.Y" }}</a>{% endfor %}
+</div>
+{% endif %}
+
+{% if n_pending %}
+<p class="text-sm mb-3">{{ n_pending }} ta o'quvchi tasdiq kutmoqda — <a href="{% url 'student_list' %}?sinf={{ c.pk }}" class="underline">tasdiqlangach</a> jadvalda ko'rinadi.</p>
+{% endif %}
+
+{% if rows %}
+{% csrf_token %}
+<div class="card overflow-x-auto">
+  <table class="journal w-full text-sm" data-journal data-save-url="{% url 'journal:save' c.pk %}" data-date="{{ day|date:'Y-m-d' }}">
+    <thead>
+      <tr>
+        <th class="w-10">№</th><th class="col-name">F.I.Sh.</th>
+        {% for label in labels %}<th>{{ label }}</th>{% endfor %}
+        <th>Umumiy natija</th><th class="min-w-[12rem]">Izoh</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr data-student="{{ r.student.pk }}">
+        <td class="num text-center muted">{{ forloop.counter }}</td>
+        <th scope="row" class="col-name">{{ r.student.last_name }} {{ r.student.first_name }}</th>
+        {% for cell in r.cells %}
+        <td>
+          <select class="mark {{ cell.mark.css }}" data-field="{{ cell.field }}" autocomplete="off"
+                  aria-label="{{ r.student.last_name }} {{ r.student.first_name }}: {{ cell.label }}">
+            <option value="">—</option>
+            {% for m in marks %}<option value="{{ m.value }}" data-css="{{ m.css }}" {% if cell.mark == m %}selected{% endif %}>{{ m.label }}</option>{% endfor %}
+          </select>
+        </td>
+        {% endfor %}
+        <td class="text-center"><span class="mark-total {{ r.overall.css }}" data-overall>{{ r.overall.label|default:"—" }}</span></td>
+        <td><input class="input !py-1.5 !rounded-lg" data-field="note" maxlength="300" value="{{ r.note }}" autocomplete="off"
+                   aria-label="{{ r.student.last_name }} {{ r.student.first_name }}: Izoh"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-xs muted mt-2">Tanlaganingiz zahoti avtomatik saqlanadi. Umumiy natija to'rttala baho qo'yilgach chiqadi.</p>
+{% else %}
+<div class="card p-6 text-center muted">
+  Bu sinfda hali o'quvchi yo'q. O'quvchilar <b class="font-mono text-ink">{{ c.code }}</b> sinf kodi bilan ro'yxatdan o'tgach, shu yerda ko'rinadi.
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/js/journal.js?v=2"></script>{% endblock %}

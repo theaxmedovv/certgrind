@@ -1,0 +1,73 @@
+{% extends "teacher/base.html" %}
+{% block title %}PCEP modullari — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head !mb-3">
+  <div>
+    <div class="eyebrow">PCEP sertifikati</div>
+    <h1>Modullar</h1>
+    <p>Imtihonning 4 ta rasmiy moduli va siz qo'shgan qo'shimcha modullar. Har bir modulning o'quvchilar uchun o'z testi bor.</p>
+  </div>
+</div>
+{% include "pcep/manage/_tabs.html" %}
+<div class="grid lg:grid-cols-3 gap-6 items-start">
+  <section class="lg:col-span-2 space-y-3 min-w-0">
+    {% for r in rows %}
+    <div class="card p-4 sm:p-5" x-data="{ edit: false }">
+      <div class="flex flex-wrap gap-4 items-start">
+        <span class="w-12 h-12 rounded-2xl grid place-items-center text-xl font-extrabold num flex-none {% if r.m.is_extra %}bg-sun/25 text-ink{% else %}bg-brand/10 text-brand{% endif %}">{{ r.m.number }}</span>
+        <div class="flex-1 min-w-[12rem]">
+          <div class="font-extrabold text-lg leading-tight">{{ r.m.number }}-modul</div>
+          <div class="text-sm muted font-semibold" x-show="!edit">{{ r.m.title }}</div>
+          {% if r.m.is_extra %}
+          <form method="post" action="{% url 'pcep:manage_module_rename' r.m.pk %}" class="flex gap-2 mt-1" x-show="edit" x-cloak>
+            {% csrf_token %}
+            <input name="title" value="{{ r.m.title }}" maxlength="{{ title_max }}" required class="input flex-1" aria-label="Modul nomi">
+            <button class="btn-3d btn-brand sm">Saqlash</button>
+            <button type="button" class="btn-3d btn-ghost sm" @click="edit = false">Bekor</button>
+          </form>
+          {% endif %}
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            {% if r.m.is_extra %}<span class="pill pill-sun">Qo'shimcha · imtihonga kirmaydi</span>{% else %}<span class="pill pill-brand">Rasmiy · imtihonda {{ r.m.exam_weight }}%</span>{% endif %}
+            <span class="pill {% if r.n %}pill-ok{% else %}pill-gray{% endif %}">modul testida {{ r.n }} ta savol</span>
+            {% if r.other %}<span class="pill pill-gray">Practice/Final'da {{ r.other }} ta</span>{% endif %}
+            {% if r.tries %}<span class="pill pill-gray">{{ r.tries }} ta urinish</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-line">
+        <a href="{% url 'pcep:manage_new_choose' %}?qayerga={{ r.m.number }}" class="btn-3d btn-brand sm"><i data-lucide="plus" class="w-4 h-4"></i> Savol qo'shish</a>
+        <a href="{% url 'pcep:manage_import' %}?qayerga={{ r.m.number }}" class="btn-3d btn-ghost sm"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel'dan yuklash</a>
+        <a href="{% url 'pcep:manage' %}?module={{ r.m.number }}" class="btn-3d btn-ghost sm"><i data-lucide="list" class="w-4 h-4"></i> Savollari</a>
+        {% if r.m.is_extra %}
+        <button type="button" class="btn-3d btn-ghost sm" @click="edit = !edit"><i data-lucide="pencil" class="w-4 h-4"></i> Nomini o'zgartirish</button>
+        {% if r.n or r.other or r.tries %}
+        <span class="text-xs muted self-center">O'chirish uchun modul bo'sh bo'lishi kerak (savollarsiz va urinishlarsiz).</span>
+        {% else %}
+        <form method="post" action="{% url 'pcep:manage_module_delete' r.m.pk %}" onsubmit="return confirm('{{ r.m.number }}-modul o\'chirilsinmi?')" class="ml-auto">
+          {% csrf_token %}
+          <button class="btn-3d btn-ghost sm text-bad"><i data-lucide="trash-2" class="w-4 h-4"></i> O'chirish</button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <aside class="card p-5 space-y-3 h-fit lg:sticky lg:top-24">
+    <h2 class="font-extrabold text-lg">Yangi modul qo'shish</h2>
+    <p class="text-sm muted">Qo'shimcha modul — o'z testi bo'lgan alohida savollar to'plami (masalan, takrorlash yoki qiyin savollar). U keyingi raqamni oladi.</p>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <label class="block text-sm"><span class="font-semibold">Modul nomi</span>
+        <input name="title" maxlength="{{ title_max }}" required placeholder="Masalan: Takrorlash va qiyin savollar" class="input mt-1"></label>
+      <button class="btn-3d btn-brand w-full"><i data-lucide="plus" class="w-4 h-4"></i> Modul qo'shish</button>
+    </form>
+    <ul class="text-xs muted space-y-1 list-disc pl-4">
+      <li>O'quvchilar uni PCEP sahifasida ko'radi (birinchi savol qo'shilgandan keyin).</li>
+      <li>Aralash test va imtihon rejimi faqat rasmiy 1–4 modullardan tuziladi.</li>
+      <li>Qo'shimcha modul savollarida bo'lim ixtiyoriy; berilsa, statistika bo'limlar bo'yicha ham chiqadi.</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}

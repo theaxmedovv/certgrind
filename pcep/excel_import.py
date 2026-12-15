@@ -7,9 +7,43 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
+from .modules import module_exists, module_title, to_number
 from .question_service import BatchContext, Issue, QuestionError, compile_question, create_or_update
 
 MAX_CODE_RUNS = 50  # bitta importda ajratilgan jarayonda ishga tushiriladigan kod soni (DoS himoyasi)
+BANK_TARGETS = {"practice": "Practice Test", "final": "Final Practice Test"}
+
+
+def parse_target(value):
+    """«Savollar qayerga qo'shilsin?» tanlovi: '' yoki 'fayl' -> None (har qatordagi Bank va Modul ustuni bo'yicha);
+    modul raqami -> int (hammasi shu modul testiga); 'practice' / 'final' -> shu bankka. Bunday joy bo'lmasa ValueError."""
+    v = str(value or "").strip().lower()
+    if v in ("", "fayl"):
+        return None
+    if v in BANK_TARGETS:
+        return v
+    n = to_number(v)
+    if n and module_exists(n):
+        return n
+    raise ValueError(f"«{value}» degan modul yoki test yo'q: ro'yxatdan tanlang")
+
+
+def target_label(target):
+    if target is None:
+        return "Fayldagidek: har qatordagi Bank va Modul ustuni bo'yicha"
+    if target in BANK_TARGETS:
+        return BANK_TARGETS[target]
+    title = module_title(target)
+    return f"{target}-modul" + (f" · {title}" if title else "")
+
+
+def target_fields(fields, target):
+    """Tanlangan joyni qatorga qo'llaydi. Modul tanlansa fayldagi Bank va Modul e'tiborga olinmaydi; Bo'lim qoladi."""
+    if target is None:
+        return fields
+    if target in BANK_TARGETS:
+        return {**fields, "bank": target}
+    return {**fields, "bank": "module", "module": target}
 
 STATUS_LABELS = {"ready": "tayyor", "warning": "ogohlantirish", "error": "xato",
                  "duplicate": "takror", "unchanged": "o'zgarishsiz"}
@@ -61,19 +95,21 @@ class Report:
         return self.created + self.updated
 
 
-def validate(rows, mode="create", run_code=True):
-    """ExcelRow ro'yxati -> RowResult ro'yxati. Bazadan faqat O'QIYDI (kod tekshiruvi sandbox'da)."""
+def validate(rows, mode="create", run_code=True, target=None):
+    """ExcelRow ro'yxati -> RowResult ro'yxati. Bazadan faqat O'QIYDI (kod tekshiruvi sandbox'da).
+    target: parse_target() natijasi — savollar qayerga qo'shilishi (None — fayldagidek)."""
     batch = BatchContext()
     results, runs = [], 0
     for row in rows:
-        wants_run = str(row.fields.get("type") or "").strip().lower() == "code_gap" and bool(str(row.fields.get("expected") or "").strip())
+        fields = target_fields(row.fields, target)
+        wants_run = str(fields.get("type") or "").strip().lower() == "code_gap" and bool(str(fields.get("expected") or "").strip())
         allowed = run_code and runs < MAX_CODE_RUNS
-        data, errors, warnings = compile_question(row.fields, mode=mode, batch=batch, run_code=allowed)
+        data, errors, warnings = compile_question(fields, mode=mode, batch=batch, run_code=allowed)
         if wants_run and allowed:
             runs += 1
         elif wants_run and run_code:
             warnings.append(Issue("expected", f"Kod tekshirilmadi: bir importda eng ko'pi bilan {MAX_CODE_RUNS} ta kod ishga tushiriladi"))
-        results.append(RowResult(row.number, row.fields, data, errors, warnings))
+        results.append(RowResult(row.number, fields, data, errors, warnings))
     return results
 
 

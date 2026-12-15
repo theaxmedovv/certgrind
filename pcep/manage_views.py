@@ -26,7 +26,7 @@ from django.urls import reverse
 from django.utils.text import Truncator
 from django.views.decorators.http import require_POST
 
-from . import excel_import, excel_io, guide, services
+from . import excel_import, excel_io, guide, modules, services
 from . import question_service as qs
 from .export import export_fields, filter_questions
 from .models import PcepAttempt, PcepAttemptAnswer, PcepModule, PcepQuestion
@@ -85,21 +85,43 @@ def _rows_for_template(results):
     return rows
 
 
+def target_options():
+    """«Savollar qayerga qo'shilsin?» ro'yxati: har bir modul (savollari soni bilan), Practice va Final testlari."""
+    opts = [{"value": str(r["m"].number), "label": f"{r['m'].number}-modul", "title": r["m"].title, "n": r["n"],
+             "extra": r["m"].is_extra} for r in modules.module_rows()]
+    banks = dict(PcepQuestion.objects.exclude(bank="module").values_list("bank").annotate(n=Count("id")))
+    opts += [{"value": k, "label": label, "title": "To'liq namunaviy test", "n": banks.get(k, 0), "extra": False}
+             for k, label in excel_import.BANK_TARGETS.items()]
+    return opts
+
+
+def _target(raw):
+    """(target, xato) — parse_target, lekin xatoni ko'rsatish uchun qaytaradi."""
+    try:
+        return excel_import.parse_target(raw), None
+    except ValueError as e:
+        return None, str(e)
+
+
 @login_required
 def import_page(request):
-    ctx = {"mode": "create", "max_rows": excel_io.MAX_ROWS, "max_mb": excel_io.MAX_FILE_BYTES // 1024 // 1024}
+    ctx = {"mode": "create", "max_rows": excel_io.MAX_ROWS, "max_mb": excel_io.MAX_FILE_BYTES // 1024 // 1024,
+           "targets": target_options(), "target": request.GET.get("qayerga", "")}
     if request.method == "POST":
         action = request.POST.get("action")
         mode = "update" if request.POST.get("mode") == "update" else "create"
-        ctx["mode"] = mode
-        if action == "check":
-            _check(request, ctx, mode)
-        elif action == "confirm":
-            _confirm(request, ctx, mode)
+        raw = request.POST.get("qayerga", "")
+        target, problem = _target(raw)
+        ctx.update(mode=mode, target=raw if not problem else "")
+        if problem:
+            ctx["file_error"] = problem
+        elif action in ("check", "confirm"):
+            ctx["target_label"] = excel_import.target_label(target)
+            (_check if action == "check" else _confirm)(request, ctx, mode, target)
     return render(request, "pcep/manage/import.html", ctx)
 
 
-def _check(request, ctx, mode):
+def _check(request, ctx, mode, target=None):
     up = request.FILES.get("file")
     if not up:
         ctx["file_error"] = "Fayl tanlanmadi"
@@ -120,12 +142,12 @@ def _check(request, ctx, mode):
     _cleanup(d)
     token = secrets.token_urlsafe(18)
     (d / f"{request.user.pk}_{token}.xlsx").write_bytes(data)
-    results = excel_import.validate(sheet.rows, mode)
+    results = excel_import.validate(sheet.rows, mode, target=target)
     ctx.update(token=token, filename=up.name, rows=_rows_for_template(results), summary=excel_import.summarize(results),
                file_warnings=sheet.warnings, skipped_samples=sheet.skipped_samples)
 
 
-def _confirm(request, ctx, mode):
+def _confirm(request, ctx, mode, target=None):
     token = request.POST.get("token", "")
     f = _token_file(request.user, token)
     try:
@@ -133,7 +155,7 @@ def _confirm(request, ctx, mode):
     except excel_io.ExcelFileError as e:
         ctx["file_error"] = str(e)
         return
-    results = excel_import.validate(sheet.rows, mode)     # yozishdan oldin qayta tekshiriladi (baza o'zgargan bo'lishi mumkin)
+    results = excel_import.validate(sheet.rows, mode, target=target)   # yozishdan oldin qayta tekshiriladi (baza o'zgargan bo'lishi mumkin)
     report = excel_import.apply(results, mode, only_valid=request.POST.get("only_valid") == "1")
     ctx.update(token=token, report=report, failed_rows=[{"number": r.number, "message": r.message,
                                                         "type": r.data.get("type") or "?"} for r in report.failed])
@@ -143,22 +165,27 @@ def _confirm(request, ctx, mode):
 def import_errors_download(request, token):
     f = _token_file(request.user, token)
     mode = "update" if request.GET.get("mode") == "update" else "create"
+    target, problem = _target(request.GET.get("qayerga", ""))
+    if problem:
+        raise Http404
     sheet = excel_io.read_questions(f.read_bytes())
-    failed = [r for r in excel_import.validate(sheet.rows, mode) if r.errors]
+    failed = [r for r in excel_import.validate(sheet.rows, mode, target=target) if r.errors]
     return _xlsx_response(excel_io.workbook_bytes(excel_io.errors_workbook(failed)), "pcep_xatoli_qatorlar.xlsx")
 
 
 @login_required
 def template_download(request):
-    return _xlsx_response(excel_io.workbook_bytes(excel_io.template_workbook()), "pcep_savollar_shablon.xlsx")
+    wb = excel_io.template_workbook(modules=modules.module_numbers())
+    return _xlsx_response(excel_io.workbook_bytes(wb), "pcep_savollar_shablon.xlsx")
 
 
 @login_required
 def export_download(request):
     bank = request.GET.get("bank") if request.GET.get("bank") in BANKS else None
-    module = int(request.GET["module"]) if request.GET.get("module", "").isdigit() and 1 <= int(request.GET["module"]) <= 4 else None
+    n = modules.to_number(request.GET.get("module"))
+    module = n if n and modules.module_exists(n) else None
     qtype = request.GET.get("type") if request.GET.get("type") in TYPES else None
-    wb = excel_io.questions_workbook(export_fields(filter_questions(bank, module, qtype)))
+    wb = excel_io.questions_workbook(export_fields(filter_questions(bank, module, qtype)), modules=modules.module_numbers())
     return _xlsx_response(excel_io.workbook_bytes(wb), f"pcep_savollar_{date.today():%Y%m%d}.xlsx")
 
 
@@ -184,8 +211,8 @@ def question_list(request):
         qset = qset.filter(cond)
     if g.get("bank") in BANKS:
         qset = qset.filter(bank=g["bank"])
-    if g.get("module", "").isdigit():
-        qset = qset.filter(module__number=int(g["module"]))
+    if modules.to_number(g.get("module")):
+        qset = qset.filter(module__number=modules.to_number(g["module"]))
     if g.get("type") in TYPES:
         qset = qset.filter(question_type=g["type"])
     if g.get("section") in services.SECTION_NAMES:
@@ -205,7 +232,8 @@ def question_list(request):
     keep = g.copy()
     keep.pop("page", None)
     ctx = {"page": page, "rows": rows, "total": page.paginator.count, "sorts": SORTS, "sort": sort, "banks": PcepQuestion.BANKS,
-           "types": PcepQuestion.TYPES, "sections": list(services.SECTION_NAMES.items()), "f": g, "keep_qs": keep.urlencode(),
+           "types": PcepQuestion.TYPES, "sections": list(services.SECTION_NAMES.items()), "modules": modules.all_modules(),
+           "f": g, "keep_qs": keep.urlencode(),
            "export_qs": "&".join(f"{k}={g[k]}" for k in ("bank", "module", "type") if g.get(k))}
     return render(request, "pcep/manage/list.html", ctx)
 
@@ -258,8 +286,14 @@ def _form_fields_from_post(post, qtype):
 
 
 def _initial_fields(request, qtype):
-    """Yangi savol uchun boshlang'ich qiymatlar. ?copy=<id>: to'liq nusxa; ?keep=<id>: faqat bank/modul/bo'lim."""
+    """Yangi savol uchun boshlang'ich qiymatlar. ?copy=<id>: to'liq nusxa; ?keep=<id>: faqat bank/modul/bo'lim;
+    ?qayerga=<modul raqami | practice | final>: «Yangi savol» sahifasida tanlangan joy."""
     base = {"bank": "module", "module": 1, "section": "", "num": "", "text": "", "code": ""}
+    target, _problem = _target(request.GET.get("qayerga", ""))
+    if target in excel_import.BANK_TARGETS:
+        base.update(bank=target, module="")
+    elif target is not None:
+        base.update(bank="module", module=target)
     for param in ("copy", "keep"):
         pk = request.GET.get(param, "")
         src = pk.isdigit() and PcepQuestion.objects.select_related("module").filter(pk=int(pk), question_type=qtype).first()
@@ -314,11 +348,13 @@ def _question_form(request, qtype, existing=None):
             messages.warning(request, "Bu savolda 6 tadan ko'p variant bor: forma faqat A–F ni ko'rsatadi, saqlasangiz ortiqchalari o'chadi")
     else:
         fields = _initial_fields(request, qtype)
+    mods = modules.all_modules()
     initial = {"fields": {k: ("" if v is None else v) for k, v in fields.items() if k != "_warning"}, "errors": errors, "warnings": warnings,
                "type": qtype, "editing": existing.pk if existing else None,
                "dup": {"id": dup, "url": reverse("pcep:manage_edit", args=[dup])} if dup else None,
-               "preview_url": reverse("pcep:manage_preview"), "check_url": reverse("pcep:manage_preview_check")}
-    ctx = {"t": qtype, "card": TYPE_CARDS[qtype], "existing": existing, "used": used, "initial": initial,
+               "preview_url": reverse("pcep:manage_preview"), "check_url": reverse("pcep:manage_preview_check"),
+               "extra_modules": [str(m.number) for m in mods if m.is_extra]}
+    ctx = {"t": qtype, "card": TYPE_CARDS[qtype], "existing": existing, "used": used, "initial": initial, "modules": mods,
            "help": HELP.get(qtype, {}), "sections": list(services.SECTION_NAMES.items()), "is_choice": qtype in ("single", "multiple"),
            "letters": qs.LETTERS}
     return render(request, "pcep/manage/form.html", ctx)
@@ -326,8 +362,64 @@ def _question_form(request, qtype, existing=None):
 
 @login_required
 def question_new_choose(request):
+    """Yangi savol: avval QAYERGA (qaysi modul yoki test), keyin TUR so'raladi."""
     cards = [dict(TYPE_CARDS[t], type=t) for t in TYPES]
-    return render(request, "pcep/manage/choose_type.html", {"cards": cards})
+    target, _problem = _target(request.GET.get("qayerga", ""))
+    return render(request, "pcep/manage/choose_type.html", {
+        "cards": cards, "targets": target_options(), "target": "" if target is None else str(target)})
+
+
+# ======================================================================= modullar
+NEXT_PAGES = {"import": "pcep:manage_import", "yangi": "pcep:manage_new_choose"}   # modul qo'shilgach qaytiladigan sahifa
+
+
+def _back(nxt, number=None):
+    name = NEXT_PAGES.get(nxt)
+    if not name:
+        return reverse("pcep:manage_modules")
+    return reverse(name) + (f"?qayerga={number}" if number else "")
+
+
+@login_required
+def modules_page(request):
+    """Modullar ro'yxati va yangi (qo'shimcha) modul qo'shish. ?next=import|yangi — qo'shilgach o'sha sahifaga qaytadi."""
+    if request.method == "POST":
+        nxt = request.POST.get("next", "")
+        try:
+            m = modules.create_extra(request.POST.get("title"))
+        except modules.ModuleError as e:
+            messages.error(request, str(e))
+            return redirect(_back(nxt))
+        messages.success(request, f"Yangi modul qo'shildi: {m.number}-modul · {m.title}")
+        return redirect(_back(nxt, m.number))
+    return render(request, "pcep/manage/modules.html", {"rows": modules.module_rows(), "title_max": modules.TITLE_MAX})
+
+
+@login_required
+@require_POST
+def module_rename(request, pk):
+    m = get_object_or_404(PcepModule, pk=pk)
+    try:
+        modules.rename_extra(m, request.POST.get("title"))
+    except modules.ModuleError as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, f"Nomi o'zgartirildi: {m.number}-modul · {m.title}")
+    return redirect("pcep:manage_modules")
+
+
+@login_required
+@require_POST
+def module_delete(request, pk):
+    m = get_object_or_404(PcepModule, pk=pk)
+    label = f"{m.number}-modul · {m.title}"
+    try:
+        modules.delete_extra(m)
+    except modules.ModuleError as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, f"Modul o'chirildi: {label}")
+    return redirect("pcep:manage_modules")
 
 
 @login_required

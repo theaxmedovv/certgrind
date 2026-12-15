@@ -4,13 +4,14 @@
     python manage.py import_pcep_excel savollar.xlsx --update       # mavjud (bank, modul, №) larni ham yangilaydi
     python manage.py import_pcep_excel savollar.xlsx --dry-run      # faqat tekshiradi, bazaga HECH NARSA yozmaydi
     python manage.py import_pcep_excel savollar.xlsx --only-valid    # xatolilarini o'tkazib, to'g'rilarini yuklaydi
+    python manage.py import_pcep_excel savollar.xlsx --target 5      # hammasini 5-modul testiga (practice / final ham bo'ladi)
 
 Standart: bitta xato bo'lsa HECH NARSA yuklanmaydi (hammasi bitta tranzaksiyada) va buyruq xato bilan tugaydi.
 Belgi=NAMUNA qatorlari o'tkazib yuboriladi (--include-samples bilan o'qiladi).
 """
 from django.core.management.base import BaseCommand, CommandError
 
-from pcep.excel_import import STATUS_LABELS, apply, summarize, validate
+from pcep.excel_import import STATUS_LABELS, apply, parse_target, summarize, target_label, validate
 from pcep.excel_io import ExcelFileError, read_questions
 
 TAGS = {"ready": "OK", "warning": "OGOH", "error": "XATO", "duplicate": "TAKROR", "unchanged": "O'ZGARMAGAN"}
@@ -26,9 +27,15 @@ class Command(BaseCommand):
         parser.add_argument("--only-valid", action="store_true", help="xatoli qatorlarni o'tkazib, to'g'rilarini yuklaydi")
         parser.add_argument("--include-samples", action="store_true", help="Belgi=NAMUNA qatorlarini ham o'qiydi (sinash uchun)")
         parser.add_argument("--no-run-code", action="store_true", help="code_gap kodini ajratilgan jarayonda ishga tushirmaydi")
+        parser.add_argument("--target", default="", help="savollar qayerga: modul raqami yoki practice / final "
+                                                         "(fayldagi Bank va Modul e'tiborga olinmaydi). Bo'sh — fayldagidek")
 
     def handle(self, *args, **opts):
         mode = "update" if opts["update"] else "create"
+        try:
+            target = parse_target(opts["target"])
+        except ValueError as e:
+            raise CommandError(str(e)) from None
         try:
             sheet = read_questions(opts["file"], include_samples=opts["include_samples"])
         except ExcelFileError as e:
@@ -38,7 +45,9 @@ class Command(BaseCommand):
         w = self.stdout.write
         for msg in sheet.warnings:
             w(self.style.WARNING(f"Fayl: {msg}"))
-        results = validate(sheet.rows, mode, run_code=not opts["no_run_code"])
+        if target is not None:
+            w(f"Qayerga: {target_label(target)}")
+        results = validate(sheet.rows, mode, run_code=not opts["no_run_code"], target=target)
         w(f"\n{'qator':>5}  {'tur':<10} {'holat':<12} xabar")
         for r in results:
             if r.status in ("ready", "unchanged") and not r.warnings:

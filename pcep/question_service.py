@@ -15,18 +15,14 @@ import re
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Q
 
 from .fingerprint import question_fingerprint
 from .models import PcepModule, PcepOption, PcepQuestion
 from .sandbox import run_python
+from .modules import MODULE_DEFS, module_numbers  # noqa: F401  (MODULE_DEFS shu yerdan ham import qilinadi)
 from .services import SECTION_NAMES
 
-MODULE_DEFS = [
-    (1, "Computer Programming and Python Fundamentals", 18),
-    (2, "Control Flow: Conditional Blocks and Loops", 29),
-    (3, "Data Collections: Tuples, Dictionaries, Lists, and Strings", 25),
-    (4, "Functions and Exceptions", 28),
-]
 BANKS = ("module", "practice", "final")
 TYPES = ("single", "multiple", "match", "order", "categorize", "code_gap")
 INTERACTIVE = PcepQuestion.INTERACTIVE
@@ -569,25 +565,30 @@ def _compile_core(f):
         err("bank", f"«{bank}» noto'g'ri. Ruxsat: " + ", ".join(BANKS))
     data["bank"] = bank
 
+    module = None
+    try:
+        module = _int(f.get("module"))
+    except ValueError as e:
+        err("module", f"«{e}» noto'g'ri: modul raqami butun son bo'lishi kerak")
+    if module is not None and module < 1:
+        err("module", f"Modul {module} noto'g'ri: raqam 1 dan boshlanadi")
+        module = None
+    # Qo'shimcha modulda (5, 6, ...) bo'lim ixtiyoriy va istalgan PCEP bo'limi bo'lishi mumkin;
+    # bunday modul bazada borligini compile_question tekshiradi.
+    extra = module is not None and module not in PcepModule.OFFICIAL
+
     section = _text(f.get("section"))
     sec_module = None
     if not section:
-        err("section", "Bo'lim ko'rsatilmagan (1.1 … 4.3): statistika shunga tayanadi")
+        if not extra:
+            err("section", "Bo'lim ko'rsatilmagan (1.1 … 4.3): statistika shunga tayanadi")
     elif section not in SECTION_NAMES:
         err("section", f"«{section}» noto'g'ri bo'lim. Mavjudlari: " + ", ".join(SECTION_NAMES))
     else:
         sec_module = int(section.split(".")[0])
     data["section"] = section
 
-    module = None
-    try:
-        module = _int(f.get("module"))
-    except ValueError as e:
-        err("module", f"«{e}» noto'g'ri: modul 1–4 oralig'idagi butun son")
-    if module is not None and module not in (1, 2, 3, 4):
-        err("module", f"Modul {module} noto'g'ri: 1–4 bo'lishi kerak")
-        module = None
-    if module is not None and sec_module is not None and module != sec_module:
+    if module is not None and not extra and sec_module is not None and module != sec_module:
         err("module", f"Modul {module}, lekin Bo'lim {section} {sec_module}-modulga tegishli")
     data["module"] = module if module is not None else sec_module
 
@@ -687,7 +688,17 @@ def next_free_num(bank, module_scope, batch=None):
 
 def _fingerprint(data):
     code = data["code"]
-    return question_fingerprint(data["bank"], data["text"], code, data["type"], data.get("interaction"))
+    return question_fingerprint(data["bank"], data["text"], code, data["type"], data.get("interaction"), data.get("module"))
+
+
+def _same_pool(qs, data):
+    """Takror shu to'plam ichida qidiriladi (fingerprint.scope): rasmiy 1–4 modul birga, har qo'shimcha modul alohida."""
+    if data["bank"] != "module":
+        return qs
+    mod = data.get("module")
+    if mod and mod not in PcepModule.OFFICIAL:
+        return qs.filter(module__number=mod)
+    return qs.filter(Q(module__isnull=True) | Q(module__number__in=PcepModule.OFFICIAL))
 
 
 def _merged_uz(data, existing):
@@ -728,7 +739,8 @@ def _find_duplicate(data, exclude_pk=None):
     q = PcepQuestion.objects.filter(fingerprint=data["fingerprint"]).exclude(pk=exclude_pk).first()
     if q or data["type"] not in INTERACTIVE:
         return q
-    for c in PcepQuestion.objects.filter(bank=data["bank"], question_type=data["type"], text=data["text"]).exclude(pk=exclude_pk):
+    same = PcepQuestion.objects.filter(bank=data["bank"], question_type=data["type"], text=data["text"]).exclude(pk=exclude_pk)
+    for c in _same_pool(same, data):
         if _same_interaction(data["type"], c.interaction, data["interaction"]):
             return c
     return None
@@ -777,6 +789,10 @@ def compile_question(fields, mode="create", editing=None, batch=None, run_code=T
     """
     data, errs, warns = _compile_core(fields)
     data["action"], data["existing_id"], data["num_auto"] = None, None, False
+    mod = data.get("module")
+    if mod and mod not in PcepModule.OFFICIAL and not PcepModule.objects.filter(number=mod).exists():
+        errs.append(Issue("module", f"{mod}-modul yo'q. Mavjud modullar: {', '.join(map(str, module_numbers()))}. "
+                                    "Yangi modulni «Modullar» sahifasida qo'shing"))
     if errs:
         return data, errs, warns
 
@@ -840,8 +856,13 @@ def create_or_update(data, mode="create", editing=None):
 
     module = None
     if data["module"]:
-        defaults = {n: (t, w) for n, t, w in MODULE_DEFS}[data["module"]]
-        module, _ = PcepModule.objects.get_or_create(number=data["module"], defaults={"title": defaults[0], "exam_weight": defaults[1]})
+        defaults = {n: (t, w) for n, t, w in MODULE_DEFS}.get(data["module"])
+        if defaults:     # rasmiy modul birinchi savol bilan yaratiladi
+            module, _ = PcepModule.objects.get_or_create(number=data["module"], defaults={"title": defaults[0], "exam_weight": defaults[1]})
+        else:            # qo'shimcha modul oldindan qo'shilgan bo'lishi shart
+            module = PcepModule.objects.filter(number=data["module"]).first()
+            if module is None:
+                raise QuestionError(f"{data['module']}-modul topilmadi (o'chirilgan bo'lishi mumkin)")
 
     q = existing if action == "update" else PcepQuestion()
     q.bank, q.module, q.section = data["bank"], module, data["section"]

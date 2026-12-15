@@ -10,7 +10,7 @@
   <div class="flex flex-wrap gap-2">
     <a href="{% url 'pcep:manage_export' %}{% if export_qs %}?{{ export_qs }}{% endif %}" class="btn-3d btn-ghost sm"><i data-lucide="download" class="w-4 h-4"></i> Excel'ga yuklab olish</a>
     <a href="{% url 'pcep:manage_template' %}" class="btn-3d btn-ghost sm"><i data-lucide="file-down" class="w-4 h-4"></i> Shablon</a>
-    <a href="{% url 'pcep:manage_new_choose' %}" class="btn-3d btn-brand sm"><i data-lucide="plus" class="w-4 h-4"></i> Yangi savol</a>
+    <a href="{% url 'pcep:manage_new_choose' %}{% if f.module %}?qayerga={{ f.module|urlencode }}{% endif %}" class="btn-3d btn-brand sm"><i data-lucide="plus" class="w-4 h-4"></i> Yangi savol</a>
   </div>
 </div>
 {% include "pcep/manage/_tabs.html" %}
@@ -20,7 +20,7 @@
   <select name="sort" class="input" aria-label="Tartib">{% for k, label in sorts.items %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <select name="type" class="input" aria-label="Tur"><option value="">Barcha turlar</option>{% for k, label in types %}<option value="{{ k }}" {% if f.type == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <select name="bank" class="input" aria-label="Bank"><option value="">Barcha banklar</option>{% for k, label in banks %}<option value="{{ k }}" {% if f.bank == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  <select name="module" class="input" aria-label="Modul"><option value="">Barcha modullar</option>{% for n in "1234" %}<option value="{{ n }}" {% if f.module == n %}selected{% endif %}>{{ n }}-modul</option>{% endfor %}</select>
+  <select name="module" class="input" aria-label="Modul"><option value="">Barcha modullar</option>{% for m in modules %}{% with n=m.number|stringformat:"d" %}<option value="{{ n }}" {% if f.module == n %}selected{% endif %}>{{ n }}-modul{% if m.is_extra %} · {{ m.title|truncatechars:28 }}{% endif %}</option>{% endwith %}{% endfor %}</select>
   <select name="section" class="input" aria-label="Bo'lim"><option value="">Barcha bo'limlar</option>{% for k, label in sections %}<option value="{{ k }}" {% if f.section == k %}selected{% endif %}>{{ k }} {{ label }}</option>{% endfor %}</select>
   <select name="review" class="input" aria-label="Tekshirish kerak"><option value="">Tekshirish: hammasi</option><option value="1" {% if f.review == "1" %}selected{% endif %}>Tekshirish kerak</option><option value="0" {% if f.review == "0" %}selected{% endif %}>Kerak emas</option></select>
   <select name="verified" class="input" aria-label="Tekshirilgan"><option value="">Tekshirilgan: hammasi</option><option value="1" {% if f.verified == "1" %}selected{% endif %}>Tekshirilgan</option><option value="0" {% if f.verified == "0" %}selected{% endif %}>Tekshirilmagan</option></select>

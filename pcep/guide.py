@@ -39,9 +39,12 @@ TYPES = [
 COLUMN_INFO = {
     "mark": ("ixtiyoriy", "Faqat «NAMUNA» yozilsa, qator yuklanmaydi. O'z savollaringizda bo'sh qoldiring."),
     "bank": ("ixtiyoriy", "module (modul testi, standart) / practice / final. Ro'yxatdan tanlang."),
-    "module": ("ixtiyoriy", "1–4. Bo'sh qolsa Bo'limdan olinadi. Bo'limga to'g'ri kelmasa — xato."),
+    "module": ("ixtiyoriy", "1–4 yoki qo'shimcha modul raqami (5, 6, … — «Modullar» sahifasida qo'shiladi). "
+                            "Bo'sh qolsa Bo'limdan olinadi. 1–4 da Bo'limga to'g'ri kelmasa — xato. "
+                            "Importda modul tanlansa, bu ustun e'tiborga olinmaydi."),
     "num": ("ixtiyoriy", "Tartib raqami. Bo'sh qolsa keyingi bo'sh raqam beriladi. Band raqam (boshqa matnli savol) — xato."),
-    "section": ("MAJBURIY", "1.1 … 4.3 («Bo'limlar» varag'iga qarang). Statistika shunga tayanadi."),
+    "section": ("MAJBURIY", "1.1 … 4.3 («Bo'limlar» varag'iga qarang). Statistika shunga tayanadi. "
+                            "Qo'shimcha modulda ixtiyoriy (istalgan bo'lim yozilishi mumkin)."),
     "type": ("MAJBURIY", "single / multiple / match / order / categorize / code_gap."),
     "text": ("MAJBURIY", "Savol matni."),
     "code": ("ixtiyoriy", "Savol ostida ko'rsatiladigan kod (chekinishlar saqlanadi)."),

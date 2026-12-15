@@ -17,6 +17,7 @@ from students.auth import current_student, shell
 
 from . import services
 from .models import PcepAttempt, PcepModule, PcepQuestion
+from .modules import to_number
 
 
 member_required = auth.member_required("pcep:home")
@@ -35,11 +36,10 @@ def home(request):
     mine = services.attempts_for(request)
     modules = []
     for m in PcepModule.objects.order_by("number"):
-        modules.append({
-            "m": m,
-            "n": PcepQuestion.objects.filter(bank="module", module=m).count(),
-            "st": _stats(mine.filter(mode="module", module=m)),
-        })
+        n = PcepQuestion.objects.filter(bank="module", module=m).count()
+        if m.is_extra and not n:
+            continue          # savoli hali yo'q qo'shimcha modul o'quvchiga ko'rinmaydi
+        modules.append({"m": m, "n": n, "st": _stats(mine.filter(mode="module", module=m))})
     done = mine.filter(finished_at__isnull=False)
     unfinished = (mine.filter(finished_at__isnull=True, started_at__gte=timezone.now() - timezone.timedelta(days=7))
                   .select_related("module").order_by("-started_at").first())
@@ -64,8 +64,8 @@ def home(request):
 @require_POST
 def start(request, kind):
     module = None
-    if kind in ("1", "2", "3", "4"):
-        module = get_object_or_404(PcepModule, number=int(kind))
+    if to_number(kind):                    # modul testi: rasmiy 1–4 yoki qo'shimcha modul
+        module = get_object_or_404(PcepModule, number=to_number(kind))
         kind = "module"
     elif kind not in ("mixed", "exam", "practice", "final"):
         raise Http404

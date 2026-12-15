@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "pcep",
     "lessons",
     "students",
+    "journal",
 ]
 
 MIDDLEWARE = [

@@ -16,6 +16,7 @@ Hammasi **bitta Django loyihasi** (`config`) ichida, bitta baza va bitta login t
 | `students` | O'quvchi hisobi, bosh sahifa, mashq testlari, profil; o'qituvchi uchun o'quvchilar ro'yxati |
 | `pcep` | PCEP (Python) sertifikatiga tayyorgarlik: modul testlari, aralash test, imtihon rejimi, savollar banki |
 | `lessons` | Python darslari: 22 ta dars, kodni brauzerda ishga tushirish, mini testlar, mashqlar va o'quvchi jarayoni |
+| `journal` | Baholash jadvali: har bir sinf uchun kunlik rangli baholar va umumiy natija |
 
 Manzillar:
 - **O'quvchi:** `/` (bosh sahifa), `/darslar/`, `/mashq/`, `/statistikam/`, `/profil/`, `/pcep/` — PCEP va darslar ham o'quvchi kabinetining bo'limlari (umumiy menyu bilan).
@@ -25,20 +26,28 @@ Manzillar:
 Shablonlar: o'quvchi sahifalari `templates/student/base.html`, o'qituvchi sahifalari `templates/teacher/base.html` ramkasidan foydalanadi. PCEP sahifalari ham shu ramkalarga ulangan: o'qituvchi testni sinab ko'rsa, o'qituvchi paneli ichida ochiladi.
 
 ## PCEP savollari
-- Panelda: *PCEP savollari → Yangi savol* (bitta-bitta) yoki *Excel import* (ko'plab). Shablon va qoidalar — *Yordam* sahifasida va `docs/pcep/SAVOL_QOSHISH.md` da.
+- Panelda: *PCEP savollari → Yangi savol* (bitta-bitta) yoki *Excel import* (ko'plab). Ikkalasi ham avval savollar **qayerga** qo'shilishini so'raydi (modul, Practice yoki Final test). Shablon va qoidalar — *Yordam* sahifasida va `docs/pcep/SAVOL_QOSHISH.md` da.
+- *PCEP savollari → Modullar* (`/panel/pcep/modullar/`): rasmiy 1–4 modul va o'qituvchi qo'shadigan **qo'shimcha modullar** (5, 6, …). Qo'shimcha modulning o'quvchilar uchun o'z testi bor, aralash test va imtihonga kirmaydi.
 - Buyruqlar:
 ```bash
 python manage.py import_pcep_excel savollar.xlsx --dry-run   # avval faqat tekshirish
-python manage.py import_pcep_excel savollar.xlsx             # Excel'dan yuklash (--update: mavjudlarini yangilash)
+python manage.py import_pcep_excel savollar.xlsx             # Excel'dan yuklash (--update: mavjudlarini yangilash; --target 5: hammasini 5-modulga)
 python manage.py export_pcep_excel pcep_savollar.xlsx        # .xlsx ga eksport (tushuntirishlari bilan)
 python manage.py import_pcep                                 # JSON fayllardan boshlang'ich yuklash
 ```
+- `docs/pcep/qoshimcha_savollar_18.xlsx` — har bir modulni 35 ta savolga yetkazadigan 18 ta qo'shimcha savol (1-modulga 7, 2-ga 2, 3-ga 7, 4-ga 2). Serverda bir marta yuklang: *PCEP savollari → Excel import* yoki `python manage.py import_pcep_excel docs/pcep/qoshimcha_savollar_18.xlsx`. Qayta yuklansa, takrorlar o'tkazib yuboriladi. Javoblari `pcep/test_extra_questions.py` da haqiqiy Python bilan tekshiriladi.
 
 ## Python darslari
 - 22 ta dars: `print()` dan `*args, **kwargs` gacha. Mavzular tartibi [python.sariq.dev](https://python.sariq.dev/) «Dasturlash asoslari» kursiga mos; matnlar, misollar, testlar va mashqlar shu loyiha uchun yangidan yozilgan (qo'shimcha o'qish uchun sariq.dev va [w3schools.com/python](https://www.w3schools.com/python/) havolalari berilgan).
 - Har bir dars — `lessons/content/NN-slug.md` fayli (Markdown). Maxsus bloklar: ` ```python ` (ishga tushiriladigan kod), ` ```py ` (faqat ko'rsatish), ` ```output ` (natija), ` ```stdin ` (`input()` qiymatlari), ` ```quiz ` (mini test), ` ```solution ` (mashq yechimi). Format to'liq — `lessons/content.py` boshida.
 - Kod o'quvchining brauzerida ishlaydi ([Pyodide](https://pyodide.org/), `cdn.jsdelivr.net` dan yuklanadi — internet kerak), serverda hech qanday kod bajarilmaydi. 10 soniyadan uzun ishlagan kod (cheksiz tsikl) avtomatik to'xtatiladi.
 - Darsni tahrirlagandan keyin `pytest lessons` ni ishga tushiring: barcha misollar haqiqiy Python'da bajarilib, ` ```output ` bloklari va test javoblari bilan solishtiriladi.
+
+## Baholash jadvali
+- *O'qituvchi paneli → Baholash jadvali* (`/panel/baholash/`): sinfni tanlang, jadval bugungi sana bilan ochiladi; «Boshqa sana» orqali oldingi kunlar ko'riladi va tuzatiladi.
+- Ustunlar: Hulq baholash, Qatnashish, Vazifa, Husni hat, Umumiy natija, Izoh. Tanlov darhol saqlanadi.
+- Yashil=2, Sariq=1, Qizil=0 ball. To'rtta bahoning o'rtachasi 1,5 va undan yuqori — Yashil, 0,6 dan past — Qizil, qolgani — Sariq (to'rttalasi qo'yilmaguncha natija chiqmaydi).
+- Jadvalda sinfning faol (tasdiqlangan) o'quvchilari ko'rinadi.
 
 ## Mac'da o'rnatish
 

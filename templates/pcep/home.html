@@ -73,7 +73,7 @@
         <div class="font-extrabold text-lg leading-tight">{{ x.m.number }}-modul</div>
         <div class="text-sm muted font-semibold leading-snug line-clamp-2">{{ x.m.title }}</div>
         <div class="flex flex-wrap gap-1.5 mt-2">
-          <span class="pill pill-brand">Imtihonda {{ x.m.exam_weight }}%</span>
+          {% if x.m.is_extra %}<span class="pill pill-sun">Qo'shimcha modul</span>{% else %}<span class="pill pill-brand">Imtihonda {{ x.m.exam_weight }}%</span>{% endif %}
           <span class="pill pill-gray">{{ x.n }} savol</span>
           {% if x.st %}<span class="pill pill-ok">eng yaxshi {{ x.st.best }}%</span>{% endif %}
         </div>

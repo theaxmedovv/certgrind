@@ -4,23 +4,50 @@
 <div class="page-head !mb-3">
   <div>
     <div class="eyebrow">PCEP sertifikati</div>
-    <h1>Yangi savol: turini tanlang</h1>
-    <p>Tur o'quvchi savolni qanday ko'rishi va qanday javob berishini belgilaydi. Qo'shgandan keyin turini o'zgartirib bo'lmaydi.</p>
+    <h1>Yangi savol</h1>
+    <p>Avval savol qayerga qo'shilishini, keyin turini tanlang. Tur o'quvchi savolni qanday ko'rishi va qanday javob berishini belgilaydi; qo'shgandan keyin uni o'zgartirib bo'lmaydi.</p>
   </div>
 </div>
 {% include "pcep/manage/_tabs.html" %}
-<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger">
-  {% for c in cards %}
-  <a href="{% url 'pcep:manage_new' c.type %}" class="card card-hover p-5 block group">
-    <div class="flex items-start gap-3">
-      <span class="w-12 h-12 rounded-2xl bg-brand/10 grid place-items-center text-2xl flex-none">{{ c.icon }}</span>
+<form method="get" x-data="{ joy: '{{ target|escapejs }}', newOpen: false }">
+  <h2 class="section-title mb-3">1. Savol qayerga qo'shiladi? <span class="text-bad">*</span></h2>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-2">
+    {% for t in targets %}
+    <label class="card p-3 cursor-pointer flex gap-2 items-start border-2 transition" :class="joy === '{{ t.value }}' ? '!border-brand bg-brand/5' : 'border-transparent'">
+      <input type="radio" name="qayerga" value="{{ t.value }}" x-model="joy" required class="mt-1">
       <span class="min-w-0">
-        <span class="block font-extrabold group-hover:text-brand">{{ c.title }}</span>
-        <span class="block text-sm mt-1">{{ c.what }}</span>
+        <span class="font-extrabold">{{ t.label }}</span>{% if t.extra %} <span class="pill pill-sun">qo'shimcha</span>{% endif %}
+        <span class="block text-xs muted truncate" title="{{ t.title }}">{{ t.title }}</span>
+        <span class="block text-xs muted">{{ t.n }} ta savol</span>
       </span>
+    </label>
+    {% endfor %}
+    <div class="card p-3 border-2 border-dashed border-brand/40 bg-brand/5">
+      <button type="button" class="font-extrabold text-brand flex items-center gap-1" @click="newOpen = !newOpen"><i data-lucide="plus" class="w-4 h-4"></i> Yangi modul</button>
+      <p class="text-xs muted" x-show="!newOpen">O'z testi bo'lgan qo'shimcha modul yarating</p>
+      <div x-show="newOpen" x-cloak class="mt-2 space-y-2">
+        <input name="title" form="new-module" maxlength="200" required placeholder="Modul nomi" class="input w-full" aria-label="Yangi modul nomi">
+        <button form="new-module" class="btn-3d btn-brand sm w-full">Qo'shish</button>
+      </div>
     </div>
-    <div class="muted text-xs mt-3 pt-3 border-t border-line"><b>O'quvchi ko'radi:</b> {{ c.sees }}</div>
-  </a>
-  {% endfor %}
-</div>
+  </div>
+  <p class="text-sm font-semibold mb-6 min-h-5"><span class="text-sun-dark" x-show="!joy">Avval joyni tanlang: savol qaysi modulga (yoki testga) qo'shilsin?</span></p>
+
+  <h2 class="section-title mb-3">2. Savol turini tanlang</h2>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger" :class="!joy && 'opacity-60'">
+    {% for c in cards %}
+    <button type="submit" formaction="{% url 'pcep:manage_new' c.type %}" class="card card-hover p-5 flex flex-col justify-start group text-left w-full">
+      <span class="flex items-start gap-3">
+        <span class="w-12 h-12 rounded-2xl bg-brand/10 grid place-items-center text-2xl flex-none">{{ c.icon }}</span>
+        <span class="min-w-0">
+          <span class="block font-extrabold group-hover:text-brand">{{ c.title }}</span>
+          <span class="block text-sm mt-1">{{ c.what }}</span>
+        </span>
+      </span>
+      <span class="block muted text-xs mt-3 pt-3 border-t border-line"><b>O'quvchi ko'radi:</b> {{ c.sees }}</span>
+    </button>
+    {% endfor %}
+  </div>
+</form>
+<form id="new-module" method="post" action="{% url 'pcep:manage_modules' %}" class="hidden">{% csrf_token %}<input type="hidden" name="next" value="yangi"></form>
 {% endblock %}

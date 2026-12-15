@@ -555,3 +555,26 @@ pre.code-block { padding: 12px 16px; white-space: pre; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .floaters { display: none; }
 }
+
+/* ============ BAHOLASH JADVALI (journal) ============ */
+.journal { border-collapse: separate; border-spacing: 0; }
+.journal th, .journal td { border: 0 solid rgb(var(--c-line)); border-right-width: 1px; border-bottom-width: 1px; padding: .35rem .5rem; }
+.journal tr > :last-child { border-right-width: 0; }
+.journal tbody tr:last-child > * { border-bottom-width: 0; }
+.journal thead th { background: rgb(var(--c-soft)); font-size: .75rem; font-weight: 800; text-align: center; line-height: 1.25; }
+.journal .col-name { position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 700; white-space: nowrap; background: rgb(var(--c-card)); }
+.journal thead .col-name { background: rgb(var(--c-soft)); }
+.mark, .mark-total, .mark-key { border: 1.5px solid rgb(var(--c-line)); border-radius: 10px; background: rgb(var(--c-card)); color: rgb(var(--c-ink)); font-weight: 700; text-align: center; }
+.mark { width: 100%; min-width: 5.5rem; padding: .35rem .4rem; text-align-last: center; cursor: pointer; }
+.mark-total { display: inline-block; min-width: 5rem; padding: .35rem .6rem; }
+.mark-key { display: inline-block; padding: 0 .6rem; line-height: 1.7; }
+.mark.is-g, .mark-total.is-g, .mark-key.is-g { background: #15803d; border-color: #15803d; color: #fff; }
+.mark.is-y, .mark-total.is-y, .mark-key.is-y { background: #facc15; border-color: #eab308; color: #422006; }
+.mark.is-r, .mark-total.is-r, .mark-key.is-r { background: #dc2626; border-color: #dc2626; color: #fff; }
+.mark option { background: #fff; color: #18162e; }
+.mark option[data-css="is-g"] { background: #dcfce7; color: #14532d; }
+.mark option[data-css="is-y"] { background: #fef9c3; color: #422006; }
+.mark option[data-css="is-r"] { background: #fee2e2; color: #7f1d1d; }
+.journal .is-failed { outline: 3px dashed #dc2626; outline-offset: 1px; }
+.journal-status { color: rgb(var(--c-muted)); }
+.journal-status.is-error { color: rgb(var(--c-bad-dark)); }

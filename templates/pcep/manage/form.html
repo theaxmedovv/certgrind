@@ -30,10 +30,10 @@
             <select name="bank" x-model="f.bank" class="input mt-1"><option value="module">Modul testi</option><option value="practice">Practice Test</option><option value="final">Final Practice Test</option></select>
             {% include "pcep/manage/_field_errors.html" with k="bank" %}</label>
           <label class="block"><span class="font-semibold">Modul</span>
-            <select name="module" x-model="f.module" class="input mt-1"><option value="">—</option>{% for n in "1234" %}<option value="{{ n }}">{{ n }}-modul</option>{% endfor %}</select>
+            <select name="module" x-model="f.module" class="input mt-1"><option value="">—</option>{% for m in modules %}<option value="{{ m.number }}">{{ m.number }}-modul{% if m.is_extra %} · {{ m.title|truncatechars:22 }}{% endif %}</option>{% endfor %}</select>
             {% include "pcep/manage/_field_errors.html" with k="module" %}</label>
-          <label class="block col-span-2"><span class="font-semibold">Bo'lim <span class="text-bad">*</span></span>
-            <select name="section" x-model="f.section" @change="if (f.section) f.module = f.section.split('.')[0]" class="input mt-1"><option value="">— tanlang —</option>{% for k, label in sections %}<option value="{{ k }}">{{ k }} · {{ label }}</option>{% endfor %}</select>
+          <label class="block col-span-2"><span class="font-semibold">Bo'lim <span class="text-bad" x-show="!isExtra()">*</span><span class="text-xs muted font-normal" x-show="isExtra()" x-cloak>ixtiyoriy (qo'shimcha modul)</span></span>
+            <select name="section" x-model="f.section" @change="if (f.section && !isExtra()) f.module = f.section.split('.')[0]" class="input mt-1"><option value="" x-text="isExtra() ? '— bo\'limsiz —' : '— tanlang —'">— tanlang —</option>{% for k, label in sections %}<option value="{{ k }}">{{ k }} · {{ label }}</option>{% endfor %}</select>
             {% include "pcep/manage/_field_errors.html" with k="section" %}</label>
           <label class="block"><span class="font-semibold">№</span>
             <input name="num" type="number" min="1" x-model="f.num" placeholder="avtomatik" class="input mt-1">
@@ -209,6 +209,7 @@ function questionForm() {
     f: {}, errs: D.errors || {}, warns: D.warnings || {}, dup: D.dup, item: null, itemSig: '', valid: false, dirty: false,
     info: {}, loading: false, submitting: false, timer: null, seq: 0, result: null, checking: false, checkError: '',
     get cur() { return this.item; },
+    isExtra() { return (D.extra_modules || []).includes(String(this.f.module || '')); },   // qo'shimcha modulda bo'lim ixtiyoriy
     get errorCount() { return Object.values(this.errs).reduce((n, a) => n + a.length, 0); },
     init() {
       const f = { ...D.fields };
@@ -252,7 +253,7 @@ function questionForm() {
       try {
         const q = this.item;
         const extra = this.isInter(q) ? { response: this.resp[q.id] || {} } : { selected: this.answers[q.id] || [] };
-        const j = await this.post(D.preview_url + 'check/', extra);
+        const j = await this.post(D.check_url, extra);
         if (!j.ok) { this.checkError = 'Avval savoldagi xatolarni tuzating.'; this.result = null; }
         else this.result = j;
       } catch (e) { this.checkError = 'Tekshirib bo\'lmadi (tarmoq xatosi).'; }

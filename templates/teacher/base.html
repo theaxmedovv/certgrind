@@ -36,6 +36,7 @@
       <div class="t-section" x-show="!collapsed || mobile">O'quvchilar</div><div class="hidden lg:block mx-2 my-3 border-t border-line" x-show="collapsed && !mobile"></div>
       {% url 'student_list' as u %}{% include "teacher/_navlink.html" with href=u icon="users" label="O'quvchilar" pat="student_list student_detail class_analysis" badge=panel_pending %}
       {% url 'classes' as u %}{% include "teacher/_navlink.html" with href=u icon="graduation-cap" label="Sinflar" pat="classes class_practice" %}
+      {% url 'journal:index' as u %}{% include "teacher/_navlink.html" with href=u icon="clipboard-check" label="Baholash jadvali" pat="journal:*" %}
 
       <div class="t-section" x-show="!collapsed || mobile">PCEP sertifikati</div><div class="hidden lg:block mx-2 my-3 border-t border-line" x-show="collapsed && !mobile"></div>
       {% url 'pcep:panel' as u %}{% include "teacher/_navlink.html" with href=u icon="gauge" label="PCEP natijalari" pat="pcep:panel" %}

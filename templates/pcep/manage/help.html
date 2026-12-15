@@ -31,6 +31,7 @@
       {% for n, title, w, k in g.EXAM.split %}<tr class="border-t border-line"><td class="p-1 num">{{ n }}</td><td class="p-1">{{ title }}</td><td class="p-1 num">{{ w }}%</td><td class="p-1 num">{{ k }} ta</td></tr>{% endfor %}
     </table>
     <p class="text-xs muted mt-2">Aralash testga faqat «module» bankidagi savollar kiradi. Practice va Final banklari alohida testlar.</p>
+    <p class="text-xs muted mt-1"><a href="{% url 'pcep:manage_modules' %}" class="text-brand hover:underline">Qo'shimcha modullar</a> (5, 6, …) — o'qituvchi qo'shadigan alohida testlar: imtihon va aralash testga kirmaydi, ularda «Bo'lim» ixtiyoriy.</p>
   </section>
 
   <section class="card p-5">

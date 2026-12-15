@@ -159,7 +159,8 @@ class Command(BaseCommand):
         q.review_note = "" if ok else "qo'lda tekshirish kerak"
         if it.get("section"):
             q.section = it["section"]
-        q.fingerprint = fingerprint(q.bank, q.text, json.dumps(q.interaction, sort_keys=True, ensure_ascii=False))
+        q.fingerprint = fingerprint(q.bank, q.text, json.dumps(q.interaction, sort_keys=True, ensure_ascii=False),
+                                    q.module.number if q.module_id else None)
         q.save()
 
     def _report(self, rows, applied, missing, created=0):

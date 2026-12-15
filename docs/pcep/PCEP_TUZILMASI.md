@@ -11,6 +11,7 @@ Fayllar:
 | `docs/pcep/build_template.py` | shablonni qayta yaratish |
 | `docs/pcep/samples.json` | bazadagi haqiqiy namunalar (NAMUNA qatorlari shulardan olingan) |
 | `docs/pcep/backup_export.py`, `docs/pcep/backup/` | bazadagi savollarning JSON zaxirasi (migratsiyadan oldin olingan) |
+| `docs/pcep/qoshimcha_savollar_18.xlsx` | 18 ta qo'shimcha modul savoli (1-modulga 7, 2-ga 2, 3-ga 7, 4-ga 2): lokal bazada har modul 28/33/28/33 dan 35 taga yetdi. Import formatida; javoblari `pcep/test_extra_questions.py` da haqiqiy Python bilan tekshiriladi |
 | `docs/pcep/PCEP_TUZILMASI.md` | shu hujjat |
 
 Kod: `pcep/question_service.py` (tekshirish/yozish/qaytarish: yagona servis), `pcep/excel_io.py`, `pcep/excel_import.py`, `pcep/export.py`, `pcep/manage_views.py` (sahifalar), `pcep/guide.py` (ko'rsatma matni), `pcep/template_samples.py`, `pcep/sandbox.py`, `pcep/fingerprint.py`.
@@ -23,13 +24,21 @@ Kod: `pcep/question_service.py` (tekshirish/yozish/qaytarish: yagona servis), `p
 
 | Model | Maydonlar (qisqacha) |
 |---|---|
-| `PcepModule` | `number` (unikal, 1–4), `title`, `exam_weight` (%) |
+| `PcepModule` | `number` (unikal: rasmiy 1–4, qo'shimcha 5, 6, …), `title`, `exam_weight` (%; qo'shimchada 0). `OFFICIAL = (1, 2, 3, 4)`, `is_extra` |
 | `PcepQuestion` | `bank` (`module` / `practice` / `final`), `module` (FK, null), `section` ("1.1"…"4.3"), `text`, `code`, `image`, `question_type`, `interaction` (JSON), `source_file`, `source_ref`, `converted_from`, `explanation_uz` (JSON), `explanation_en` (matn), `fingerprint` (unikal, `editable=False`), `verified`, `needs_review`, `review_note` |
 | `PcepOption` | `question` (FK), `text`, `is_correct`, `order` — faqat single/multiple uchun |
 | `PcepAttempt` | `student` (FK), `user` (FK, null), `mode` (module/mixed/exam/mistakes/practice/final), `module`, `total`, `correct`, `percent`, `duration_seconds`, `timed`, `started_at`, `finished_at` |
 | `PcepAttemptAnswer` | `attempt`, `question`, `order`, `option_order` (JSON, aralashtirilgan tartib), `selected_option_ids` (JSON), `response` (JSON, interaktivlar uchun), `is_correct`, `flagged` |
 
 Modullar (import `ensure_modules()` yaratadi): 1 — Computer Programming and Python Fundamentals (18%), 2 — Control Flow (29%), 3 — Data Collections (25%), 4 — Functions and Exceptions (28%).
+
+**Qo'shimcha modullar** (`pcep/modules.py`, sahifa: `/panel/pcep/modullar/`). O'qituvchi nom beradi, raqam o'zi qo'yiladi (eng kattasidan keyingisi, kamida 5), `exam_weight=0`.
+- O'quvchilar uchun o'z modul testi bor (`/pcep/start/<raqam>/`); savoli yo'q qo'shimcha modul o'quvchiga ko'rinmaydi. Aralash test va imtihon faqat rasmiy 1–4 dan (`MIXED_BASE`).
+- Savol qoidasi: qo'shimcha modulda `section` ixtiyoriy, berilsa istalgan PCEP bo'limi bo'lishi mumkin (moslik tekshirilmaydi); modul bazada bo'lishi shart. Bo'limsiz savol statistikasi modul raqami bo'yicha yig'iladi (`5-modul`).
+- Takror (`fingerprint`) har qo'shimcha modul ichida alohida tekshiriladi (`fingerprint.scope`: `module#5`), shuning uchun 1–4-modul savolini qo'shimcha modulga ham qo'shsa bo'ladi. Rasmiy 1–4 modul avvalgidek bitta to'plam; ularning, Practice va Final savollarining barmoq izi o'zgarmagan.
+- Nomini o'zgartirish mumkin; o'chirish faqat bo'sh modulda (savollari va urinishlari yo'q). Rasmiy modullar o'zgarmaydi.
+
+**«Qayerga qo'shamiz?»** Yangi savol sahifasi avval joyni so'raydi (modul, Practice yoki Final), keyin turni (`?qayerga=` forma boshlang'ich qiymati). Excel import ham so'raydi: *Fayldagidek* (har qatordagi Bank va Modul) yoki bitta modul / test — unda fayldagi Bank va Modul e'tiborga olinmaydi, Bo'lim qoladi (`excel_import.parse_target` / `target_fields`; buyruqda `--target`). Ikkala sahifada ham shu joyning o'zida yangi modul qo'shsa bo'ladi.
 
 ## 2. Savol turlari (kodda 6 ta)
 
@@ -120,7 +129,7 @@ Foydalanuvchi kiritgan ma'lumot hech qaysi yo'lda `eval/exec` ga tushmaydi (test
 | Kalit | Majburiy | Izoh |
 |---|---|---|
 | `bank` | yo'q (standart `module`) | `module` / `practice` / `final` |
-| `module` | `bank=module` uchun amalda ha | 1–4. Bo'sh bo'lsa `section` ning birinchi raqamidan olinadi (`"2.1"` → 2) |
+| `module` | `bank=module` uchun amalda ha | 1–4 (Excel importida qo'shimcha modul raqami ham). Bo'sh bo'lsa `section` ning birinchi raqamidan olinadi (`"2.1"` → 2) |
 | `num` | ha (amalda) | Tartib raqami → `source_ref`. **Takror aniqlash uchun ishlatiladi** |
 | `section` | yo'q (lekin tavsiya) | "1.1"…"4.3" |
 | `text` | **ha** | bo'sh bo'lsa xato |

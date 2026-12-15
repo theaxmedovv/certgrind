@@ -4,7 +4,8 @@
   .opt:hover { border-color: rgb(var(--c-brand) / .55); box-shadow: 0 6px 18px -12px rgb(var(--c-brand) / .6); }
   .opt:active { transform: scale(.995); }
   .opt.on { border-color: rgb(var(--c-brand)); background: rgb(var(--c-brand) / .08); box-shadow: 0 0 0 3px rgb(var(--c-brand) / .12); }
-  .opt .mark { width: 24px; height: 24px; border: 2px solid rgb(var(--c-muted) / .7); flex: none; margin-top: 1px; display: grid; place-items: center; font-size: .75rem; color: #fff; transition: all .15s; }
+  /* min-width/padding/background: app.css dagi umumiy .mark (Baholash jadvali) doirachani ovalga cho'zmasin */
+  .opt .mark { width: 24px; height: 24px; min-width: 0; padding: 0; background: transparent; border: 2px solid rgb(var(--c-muted) / .7); flex: none; margin-top: 1px; display: grid; place-items: center; font-size: .75rem; color: #fff; transition: all .15s; }
   .opt .mark.r { border-radius: 50%; } .opt .mark.c { border-radius: 7px; }
   .opt.on .mark { background: rgb(var(--c-brand)); border-color: rgb(var(--c-brand)); }
   .mono { font-family: var(--font-mono); font-size: .85rem; white-space: pre-wrap; }

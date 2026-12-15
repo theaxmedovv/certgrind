@@ -139,6 +139,19 @@ def test_form_page_renders_for_every_type(client, teacher, t):
     assert 'name="text"' in html and 'name="section"' in html and "pcepQuestionCore" in html
 
 
+def test_try_button_posts_to_the_check_url_given_by_the_server(client, teacher):
+    """«Sinab ko'rish» serverdan kelgan check_url ga yuboradi. Avval manzilni o'zi yasardi (preview_url + 'check/'),
+    manzillar o'zbekchalashtirilgach u 404 berib, «Tekshirib bo'lmadi (tarmoq xatosi)» chiqardi."""
+    r = client.get(new_url("single"))
+    init = r.context["initial"]
+    assert init["check_url"] == "/panel/pcep/savollar/korinish/tekshirish/"
+    html = r.content.decode()
+    assert "post(D.check_url" in html and "D.preview_url +" not in html
+    f = {k: v for k, v in ALL["single"].items() if k != "num"}
+    j = jpost(client, init["check_url"], {"fields": f, "selected": []})
+    assert j.status_code == 200 and j.json()["ok"]
+
+
 @pytest.mark.parametrize("t", TYPES)
 def test_create_each_type_through_the_form(client, teacher, t):
     r = client.post(new_url(t), form_post(ALL[t]))
