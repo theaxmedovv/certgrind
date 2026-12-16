@@ -9,14 +9,15 @@ from django.urls import reverse
 
 from pcep import services as pcep_services
 from pcep.models import PcepAttempt, PcepModule, PcepOption, PcepQuestion
-from questions.models import Question, QuestionOption, SchoolClass, Subject, Topic
+from questions.models import Question, QuestionOption, QuestionSet, QuestionSetItem, SchoolClass, Subject, Topic
 from quiz import services as quiz_services
 from quiz.models import Participant
 from quiz.tests import answer as room_answer
 from quiz.tests import start_and_begin
+from rooms.models import Room
 from rooms.services import create_room_with_questions
 
-from . import analytics, codes, practice
+from . import analytics, codes, logins, practice
 from . import stats as S
 from .factories import make_student
 from .models import (
@@ -78,6 +79,10 @@ def seed_stat(student, topic, answered, correct, source="practice"):
 
 
 # ================================================================ ro'yxatdan o'tish
+def student_login(client, username, code):
+    return client.post(reverse("student_login"), {"username": username, "code": code})
+
+
 def test_class_code_lookup_case_insensitive(client, world):
     cls = world["cls"]
     r = post_json(client, reverse("register_class"), {"code": cls.code.lower()})
@@ -86,17 +91,18 @@ def test_class_code_lookup_case_insensitive(client, world):
     assert not bad["ok"] and "Sinf kodi topilmadi" in bad["message"]
 
 
-def register(client, cls, code, code2=None, first="Ali", last="Valiyev"):
+def register(client, cls, code, code2=None, first="Ali", last="Valiyev", username=None):
     return post_json(client, reverse("register_submit"), {
         "class_code": cls.code, "first_name": first, "last_name": last, "code": code, "code2": code2 or code,
+        "username": first.lower() if username is None else username,
     }).json()
 
 
 def test_register_success_hashes_code_and_logs_in(client, world):
-    d = register(client, world["cls"], "Olma2025")
+    d = register(client, world["cls"], "Olma2025", username=" Ali_07 ")
     assert d == {"ok": True, "pending": False}
     s = Student.objects.get()
-    assert s.school_class == world["cls"] and s.is_active
+    assert s.school_class == world["cls"] and s.is_active and s.username == "ali_07"
     assert "olma2025" not in s.code_hash.lower() and s.code_hash == codes.hash_code("OLMA2025")  # ochiq saqlanmaydi
     assert client.get("/").status_code == 200 and b"Guruh o'yini" in client.get("/").content
 
@@ -116,12 +122,38 @@ def test_code_must_be_confirmed(client, world):
     assert not d["ok"] and d["field"] == "code2"
 
 
-def test_code_unique_case_insensitive(client, world):
+def test_login_is_unique_case_insensitive_but_password_need_not_be(client, world):
     cls = world["cls"]
-    assert register(client, cls, "Olma2025")["ok"]
+    assert register(client, cls, "Olma2025", username="ali")["ok"]
     client.cookies.clear()
-    d = register(client, cls, "OLMA2025", first="Vali")
-    assert not d["ok"] and d["message"] == "Bu kod band, boshqasini tanla"
+    d = register(client, cls, "Nok2025x", first="Vali", username="ALI")
+    assert not d["ok"] and d["field"] == "username" and d["message"] == "Bu login band, boshqasini tanla"
+    client.cookies.clear()
+    assert register(client, cls, "OLMA2025", first="Vali")["ok"]          # bir xil parol — boshqa login bilan mumkin
+    assert Student.objects.count() == 2
+
+
+@pytest.mark.parametrize("bad", ["", "ab", "a" * 31, "7ali", "ali vali", "ali-vali", "алі", "_ali"])
+def test_invalid_logins_rejected(client, world, bad):
+    d = register(client, world["cls"], "Olma2025", username=bad)
+    assert not d["ok"] and d["field"] == "username"
+    assert not Student.objects.exists()
+
+
+@pytest.mark.parametrize("name,expected", [("Ali", "ali"), ("O'g'iloy", "ogiloy"), ("Gʻayrat", "gayrat"),
+                                           ("Азиз", "aziz"), ("Bo", "bo1"), ("Anna-Mariya", "annamariya"), ("123", "oquvchi"),
+                                           ("𝕸𝖎𝖗𝖐𝖔𝖒𝖎𝖑", "mirkomil"), ("Madina ✨", "madina"), ("Йўлдош", "yoldosh"),
+                                           ("苏莱曼", "oquvchi")])
+def test_login_suggested_from_first_name(name, expected):
+    assert logins.suggest(name, lambda u: False) == expected
+
+
+def test_register_name_step_suggests_a_free_login(client, world):
+    cls = world["cls"]
+    make_student(cls, "Ali", "Valiyev")
+    make_student(cls, "Ali", "Karimov")
+    d = post_json(client, reverse("register_name"), {"class_code": cls.code, "first_name": "Ali", "last_name": "Usmonov"}).json()
+    assert d["ok"] and d["username"] == "ali3"
 
 
 def test_duplicate_name_warns_but_can_continue(client, world):
@@ -129,7 +161,7 @@ def test_duplicate_name_warns_but_can_continue(client, world):
     make_student(cls, "Ali", "Valiyev")
     d = post_json(client, reverse("register_name"), {"class_code": cls.code, "first_name": " ali ", "last_name": "VALIYEV"}).json()
     assert d["ok"] and d["duplicate"]
-    assert register(client, cls, "Olma2025")["ok"]  # davom etish mumkin
+    assert register(client, cls, "Olma2025", username="ali2")["ok"]  # davom etish mumkin (login boshqa)
     assert Student.objects.count() == 2
 
 
@@ -141,17 +173,39 @@ def test_approval_class_creates_pending_student_who_cannot_login(client, world):
     s = Student.objects.get()
     assert s.status == Student.Status.PENDING
     assert client.get(reverse("student_profile")).status_code == 302  # avtomatik kirmagan
-    r = client.post(reverse("student_login"), {"code": "olma2025"})
+    r = student_login(client, "ali", "olma2025")
     assert b"tasdiqlanmagan" in r.content
     s.status = Student.Status.ACTIVE
     s.save()
-    assert client.post(reverse("student_login"), {"code": "OLMA2025"}).status_code == 302
+    assert student_login(client, "ALI", "OLMA2025").status_code == 302
 
 
-def test_login_wrong_code(client, world):
-    make_student(world["cls"], code="Olma2025")
-    r = client.post(reverse("student_login"), {"code": "boshqa123"})
-    assert r.status_code == 200 and b"Kod topilmadi" in r.content
+def test_login_needs_the_right_login_and_password(client, world):
+    make_student(world["cls"], code="Olma2025", username="ali")
+    make_student(world["cls"], "Vali", code="Nok2025x", username="vali")
+    for username, code in [("ali", "boshqa123"), ("vali", "olma2025"), ("yoq", "olma2025"), ("", "olma2025"), ("ali", "")]:
+        r = student_login(client, username, code)
+        assert r.status_code == 200 and "Login yoki parol noto" in r.content.decode(), (username, code)
+    r = student_login(client, " Ali ", "olma2025")
+    assert r.status_code == 302 and client.session["student_id"] == Student.objects.get(username="ali").pk
+
+
+def test_student_changes_own_login(client, world):
+    s = make_student(world["cls"], code="Olma2025", username="ali")
+    make_student(world["cls"], "Vali", username="vali")
+    url = reverse("student_change_username")
+    assert post_json(client, url, {"username": "yangi"}).status_code == 401           # kirmagan
+    login(client, s)
+    assert "login: <b" in client.get(reverse("student_profile")).content.decode()
+    for bad, msg in [("VALI", "band"), ("x", "3–30"), ("1abc", "lotin harfi")]:
+        d = post_json(client, url, {"username": bad}).json()
+        assert not d["ok"] and msg in d["message"], bad
+    assert post_json(client, url, {"username": "ALI"}).json()["ok"]                     # o'zining logini — band emas
+    d = post_json(client, url, {"username": "Ali.Valiyev"}).json()
+    assert d == {"ok": True, "username": "ali.valiyev"}
+    client.cookies.clear()
+    assert student_login(client, "ali", "olma2025").status_code == 200                # eski login ishlamaydi
+    assert student_login(client, "ali.valiyev", "olma2025").status_code == 302
 
 
 def test_change_code(client, world):
@@ -160,11 +214,12 @@ def test_change_code(client, world):
     login(client, s)
     url = reverse("student_change_code")
     assert not post_json(client, url, {"current": "xato", "code": "Yangi2025", "code2": "Yangi2025"}).json()["ok"]
-    assert not post_json(client, url, {"current": "olma2025", "code": "Nok2025x", "code2": "Nok2025x"}).json()["ok"]  # band
     assert not post_json(client, url, {"current": "olma2025", "code": "123456", "code2": "123456"}).json()["ok"]
     assert post_json(client, url, {"current": "olma2025", "code": "Yangi2025", "code2": "yangi2025"}).json()["ok"]
     s.refresh_from_db()
     assert s.code_hash == codes.hash_code("YANGI2025") and other.code_hash != s.code_hash
+    # boshqa o'quvchining paroli bilan bir xil bo'lishi mumkin: kirish login orqali
+    assert post_json(client, url, {"current": "yangi2025", "code": "Nok2025x", "code2": "Nok2025x"}).json()["ok"]
 
 
 # ================================================================ guruh o'yini faqat o'qituvchi bilan
@@ -605,12 +660,11 @@ def test_no_avatar_anywhere(world):
     assert st["me"]["color"] == s.color and "avatar" not in st["me"]
 
 
-def test_teacher_sets_a_new_login_code_without_knowing_the_old_one(client, world):
+def test_teacher_sets_a_new_password_without_knowing_the_old_one(client, world):
     cls = world["cls"]
-    a = make_student(cls, "Ali", "Valiyev", code="olma2025")
-    make_student(cls, "Vali", "Aliyev", code="band2025x")
+    a = make_student(cls, "Ali", "Valiyev", code="olma2025", username="ali")
     url = reverse("student_set_code", args=[a.pk])
-    # kirmagan foydalanuvchi va o'quvchi kodni o'zgartira olmaydi
+    # kirmagan foydalanuvchi va o'quvchi parolni o'zgartira olmaydi
     assert client.post(url, {"code": "Yangi2025", "code2": "Yangi2025"}).status_code == 302
     login(client, a)
     client.post(url, {"code": "Yangi2025", "code2": "Yangi2025"})
@@ -620,20 +674,90 @@ def test_teacher_sets_a_new_login_code_without_knowing_the_old_one(client, world
     client.login(username="t", password="x")
     assert client.get(url).status_code == 405                                     # faqat POST
     page = client.get(reverse("student_detail", args=[a.pk])).content.decode()
-    assert "Kirish kodini (parolini) o'zgartirish" in page and url in page
-    # xato kodlar saqlanmaydi: juda oddiy, takrori mos emas, boshqa o'quvchida band
+    assert "Login va parolni o'zgartirish" in page and url in page and "login: <b" in page
+    # xato parollar saqlanmaydi: juda oddiy, takrori mos emas, juda qisqa
     for code, code2, why in [("123456", "123456", "juda oddiy"), ("Yangi2025", "Yangi2026", "bir xil emas"),
-                             ("BAND2025X", "band2025x", "band"), ("ab", "ab", "6–20")]:
+                             ("ab", "ab", "6–20")]:
         r = client.post(url, {"code": code, "code2": code2}, follow=True)
         msgs = [str(m) for m in r.context["messages"]]
         assert any(why in m for m in msgs), (code, msgs)
         a.refresh_from_db()
         assert a.code_hash == codes.hash_code("olma2025")
     r = client.post(url, {"code": "Yangi2025", "code2": "yangi2025"}, follow=True)
-    assert any("yangi kirish kodi saqlandi" in str(m) for m in r.context["messages"])
+    assert any("yangi parol saqlandi" in str(m) for m in r.context["messages"])
     a.refresh_from_db()
     assert a.code_hash == codes.hash_code("yangi2025")
-    # o'quvchi yangi kod bilan kiradi, eskisi ishlamaydi
+    # o'quvchi yangi parol bilan kiradi, eskisi ishlamaydi
     client.logout()
-    assert client.post(reverse("student_login"), {"code": "olma2025"}).status_code != 302
-    assert client.post(reverse("student_login"), {"code": "YANGI2025"}).status_code == 302
+    assert student_login(client, "ali", "olma2025").status_code != 302
+    assert student_login(client, "ali", "YANGI2025").status_code == 302
+
+
+def test_teacher_changes_student_login(client, world):
+    cls = world["cls"]
+    a = make_student(cls, "Ali", "Valiyev", code="olma2025", username="ali")
+    make_student(cls, "Vali", username="vali")
+    url = reverse("student_set_username", args=[a.pk])
+    assert client.post(url, {"username": "yangi"}).status_code == 302            # kirmagan: kirish sahifasiga
+    a.refresh_from_db()
+    assert a.username == "ali"
+    client.login(username="t", password="x")
+    for bad, why in [("Vali", "band"), ("ab", "3–30"), ("ali vali", "lotin harfi")]:
+        r = client.post(url, {"username": bad}, follow=True)
+        assert any(why in str(m) for m in r.context["messages"]), bad
+        a.refresh_from_db()
+        assert a.username == "ali"
+    r = client.post(url, {"username": "Ali_V"}, follow=True)
+    assert any("yangi login: ali_v" in str(m) for m in r.context["messages"])
+    a.refresh_from_db()
+    assert a.username == "ali_v"
+    assert "ali_v" in client.get(reverse("student_list") + "?q=ali_").content.decode()   # ro'yxatda login bo'yicha qidiruv
+    client.logout()
+    assert student_login(client, "ali_v", "olma2025").status_code == 302
+
+
+# ================================================================ sinf uchun xona: faqat parol bilan
+def test_class_room_is_shown_on_home_and_joined_with_password_only(client, world):
+    cls, other_cls = world["cls"], SchoolClass.objects.create(name="8-B")
+    me, stranger = make_student(cls), make_student(other_cls, "Vali")
+    qs = list(Question.objects.filter(topic=world["topics"][0])[:4])
+    mine = create_room_with_questions(world["teacher"], dict(name="Sikllar nazorati", password="1234", duration_minutes=10,
+                                                             interval_seconds=3, school_class=cls), qs)
+    theirs = create_room_with_questions(world["teacher"], dict(name="8-B xonasi", password="1234", duration_minutes=10,
+                                                               interval_seconds=3, school_class=other_cls), qs)
+    login(client, me)
+    home = client.get("/").content.decode()
+    assert "Sikllar nazorati" in home and "8-B xonasi" not in home
+    assert 'placeholder="Xona raqami"' not in home                       # «hamma uchun» xona yo'q: raqam so'ralmaydi
+    url = reverse("join_api")
+    d = post_json(client, url, {"room": mine.pk, "password": "xato"}).json()
+    assert not d["ok"] and d["code"] == "auth"
+    d = post_json(client, url, {"room": theirs.pk, "password": "1234"}).json()  # boshqa sinf xonasi
+    assert not d["ok"] and d["code"] == "auth"
+    d = post_json(client, url, {"room": mine.pk, "password": "1234"}).json()
+    assert d["ok"] and Participant.objects.get(room=mine).student == me
+    assert post_json(client, url, {"room": "abc", "password": "1234"}).status_code == 400
+    # boshqa sinf o'quvchisi xona raqami bilan ham kira olmaydi
+    login(client, stranger)
+    d = post_json(client, url, {"code": mine.code, "password": "1234"}).json()
+    assert not d["ok"] and d["code"] == "class" and "7-A sinf uchun" in d["message"]
+    # tugagan sinf xonasi bosh sahifada ko'rinmaydi
+    mine.status = mine.Status.FINISHED
+    mine.save()
+    login(client, me)
+    assert "Sikllar nazorati" not in client.get("/").content.decode()
+
+
+def test_room_form_offers_class_choice_and_saves_it(client, world):
+    client.login(username="t", password="x")
+    page = client.get(reverse("room_create")).content.decode()
+    assert "Qaysi sinf uchun" in page and "7-A sinf" in page and "Hamma uchun" in page
+    qset = QuestionSet.objects.create(teacher=world["teacher"], name="To'plam", subject=world["subject"])
+    for i, q in enumerate(Question.objects.filter(topic=world["topics"][0])[:3]):
+        QuestionSetItem.objects.create(question_set=qset, question=q, order=i)
+    base = {"name": "Nazorat", "password": "1234", "duration_minutes": 10, "interval_seconds": 3, "question_set": qset.pk,
+            "steal_min_percent": 5, "steal_max_percent": 20, "freeze_min_seconds": 5, "freeze_max_seconds": 15,
+            "grade_5": 86, "grade_4": 71, "grade_3": 56}
+    assert client.post(reverse("room_create"), {**base, "school_class": world["cls"].pk}).status_code == 302
+    assert client.post(reverse("room_create"), {**base, "school_class": ""}).status_code == 302
+    assert [r.school_class for r in Room.objects.order_by("id")] == [world["cls"], None]

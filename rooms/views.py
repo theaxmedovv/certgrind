@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from questions import sets as sets_lib
-from questions.models import Question, QuestionSet, Subject, Topic
+from questions.models import Question, QuestionSet, SchoolClass, Subject, Topic
 
 from .forms import RoomForm
 from .models import Room
@@ -110,7 +110,7 @@ def _pcep_summary():
 @login_required
 def room_list(request, mode="rooms"):
     """mode: rooms | results | stats — xonalar ro'yxati."""
-    qs = Room.objects.filter(teacher=request.user).annotate(
+    qs = Room.objects.filter(teacher=request.user).select_related("school_class").annotate(
         n_students=Count("participants", distinct=True)
     )
     if mode in ("results", "stats"):
@@ -160,6 +160,7 @@ def room_create(request):
             "subjects": subjects,
             "topics_data": topics_data,
             "selected": int(selected) if selected.isdigit() else 0,
+            "classes": SchoolClass.objects.all(),
             "sizes": sets_lib.SIZES,
             "seconds_per_question": sets_lib.SECONDS_PER_QUESTION,
         },

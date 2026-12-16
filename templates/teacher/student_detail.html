@@ -10,7 +10,7 @@
       <h1 class="text-2xl font-extrabold">{{ student.first_name }} {{ student.last_name }}
         {% if is_duplicate %}<span class="chip !bg-sun/30 !text-sun-dark align-middle">takror ism</span>{% endif %}
         {% if not student.is_active %}<span class="chip !bg-sun/30 !text-sun-dark align-middle">tasdiq kutmoqda</span>{% endif %}</h1>
-      <p class="muted">{{ student.school_class.name }} sinf · ro'yxatdan o'tgan {{ student.created_at|date:"d.m.Y" }}{% if student.last_active_at %} · oxirgi faollik {{ student.last_active_at|date:"d.m.Y H:i" }}{% endif %}</p>
+      <p class="muted">{{ student.school_class.name }} sinf · login: <b class="font-mono">{{ student.username }}</b> · ro'yxatdan o'tgan {{ student.created_at|date:"d.m.Y" }}{% if student.last_active_at %} · oxirgi faollik {{ student.last_active_at|date:"d.m.Y H:i" }}{% endif %}</p>
     </div>
     <div class="text-center px-4"><div class="text-xs muted font-bold uppercase">Qoidabuzarliklar</div><div class="font-extrabold text-3xl {% if violations %}text-bad-dark{% endif %}">{{ violations }}</div></div>
   </div>
@@ -28,16 +28,24 @@
   </details>
 
   <details class="card p-4" id="set-code">
-    <summary class="font-bold cursor-pointer">🔑 Kirish kodini (parolini) o'zgartirish</summary>
-    <p class="text-sm muted mt-2">O'quvchi kodini unutgan bo'lsa, yangisini bering. Eski kodni bilish shart emas; saqlangach eski kod ishlamaydi.
-      Kod 6–20 ta lotin harfi va raqamdan iborat bo'ladi, katta-kichik harf farq qilmaydi.</p>
-    <form method="post" action="{% url 'student_set_code' student.pk %}" class="grid sm:grid-cols-4 gap-2 mt-3" autocomplete="off">{% csrf_token %}
+    <summary class="font-bold cursor-pointer">🔑 Login va parolni o'zgartirish</summary>
+    <h3 class="font-bold mt-3">Login</h3>
+    <p class="text-sm muted">3–30 ta belgi: lotin harflari, raqamlar, «_» va «.»; lotin harfi bilan boshlanadi. Katta-kichik harf farq qilmaydi.</p>
+    <form method="post" action="{% url 'student_set_username' student.pk %}" class="grid sm:grid-cols-4 gap-2 mt-2" autocomplete="off">{% csrf_token %}
+      <input name="username" value="{{ student.username }}" minlength="3" maxlength="30" pattern="[A-Za-z][A-Za-z0-9_.]{2,29}" class="input font-mono sm:col-span-3"
+             aria-label="Yangi login" spellcheck="false" autocapitalize="off" required>
+      <button class="btn-3d btn-brand sm">Loginni saqlash</button>
+    </form>
+    <h3 class="font-bold mt-4">Parol</h3>
+    <p class="text-sm muted">O'quvchi parolini unutgan bo'lsa, yangisini bering. Eskisini bilish shart emas; saqlangach eski parol ishlamaydi.
+      Parol 6–20 ta lotin harfi va raqamdan iborat bo'ladi, katta-kichik harf farq qilmaydi.</p>
+    <form method="post" action="{% url 'student_set_code' student.pk %}" class="grid sm:grid-cols-4 gap-2 mt-2" autocomplete="off">{% csrf_token %}
       <input name="code" id="new-code" minlength="6" maxlength="20" pattern="[A-Za-z0-9]{6,20}" class="input font-mono"
-             placeholder="Yangi kod" aria-label="Yangi kod" spellcheck="false" autocapitalize="off" required>
+             placeholder="Yangi parol" aria-label="Yangi parol" spellcheck="false" autocapitalize="off" required>
       <input name="code2" id="new-code2" minlength="6" maxlength="20" pattern="[A-Za-z0-9]{6,20}" class="input font-mono"
-             placeholder="Yangi kodni takrorlang" aria-label="Yangi kodni takrorlang" spellcheck="false" autocapitalize="off" required>
-      <button type="button" id="gen-code" class="btn-3d btn-ghost sm">🎲 Tasodifiy kod</button>
-      <button class="btn-3d btn-brand sm">Kodni saqlash</button>
+             placeholder="Yangi parolni takrorlang" aria-label="Yangi parolni takrorlang" spellcheck="false" autocapitalize="off" required>
+      <button type="button" id="gen-code" class="btn-3d btn-ghost sm">🎲 Tasodifiy parol</button>
+      <button class="btn-3d btn-brand sm">Parolni saqlash</button>
     </form>
   </details>
   <script>

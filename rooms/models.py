@@ -25,6 +25,12 @@ class Room(models.Model):
         "questions.QuestionSet", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="rooms", verbose_name="To'plam",
     )
+    # Sinf tanlansa: xona shu sinf o'quvchilari uchun, ular bosh sahifada xonani ko'radi va faqat parol bilan kiradi.
+    # Bo'sh bo'lsa: hamma uchun (xona raqami + parol).
+    school_class = models.ForeignKey(
+        "questions.SchoolClass", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="rooms", verbose_name="Sinf",
+    )
     name = models.CharField("Xona nomi", max_length=150)
     code = models.CharField("Xona raqami", max_length=6, unique=True, db_index=True)
     password = models.CharField("Parol (hash)", max_length=128)

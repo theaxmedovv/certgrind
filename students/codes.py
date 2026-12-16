@@ -1,7 +1,7 @@
-"""Shaxsiy login kodi: tekshirish va xeshlash.
+"""O'quvchi paroli (shaxsiy kod): tekshirish va xeshlash.
 
-Kod katta-kichik harfga sezgir emas va butun tizimda unikal bo'lishi kerak, shuning uchun
-tuzlanmagan, lekin SECRET_KEY bilan HMAC qilingan xesh saqlanadi (ochiq kod hech qayerda yo'q).
+Parol katta-kichik harfga sezgir emas. U SECRET_KEY bilan HMAC qilingan xesh sifatida saqlanadi
+(ochiq parol hech qayerda yo'q). Kirish login + parol bilan, shuning uchun parol unikal bo'lishi shart emas.
 """
 import hashlib
 import hmac
@@ -46,10 +46,10 @@ def validate(raw):
     """Tekshiradi va normallashgan (kichik harfli) kodni qaytaradi; xato bo'lsa CodeError."""
     code = (raw or "").strip()
     if not (MIN_LEN <= len(code) <= MAX_LEN) or not _FORMAT.match(code):
-        raise CodeError("Kod 6–20 ta belgidan iborat bo'lsin: faqat lotin harflari va raqamlar")
+        raise CodeError("Parol 6–20 ta belgidan iborat bo'lsin: faqat lotin harflari va raqamlar")
     low = code.lower()
     if len(set(low)) == 1 or low in COMMON or _is_sequence(low):
-        raise CodeError("Bu kod juda oddiy, boshqasini o'ylab top")
+        raise CodeError("Bu parol juda oddiy, boshqasini o'ylab top")
     return low
 
 

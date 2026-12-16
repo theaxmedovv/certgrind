@@ -30,7 +30,7 @@ def student_list(request):
     if cls.isdigit():
         qs = qs.filter(school_class_id=int(cls))
     if q:
-        qs = qs.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q))
+        qs = qs.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(username__icontains=q))
     students = list(qs)
     # "takror ism": bir sinfda bir xil ism-familiya (butun sinf bo'yicha sanaladi, filtrdan qat'i nazar)
     dup_keys = {
@@ -96,16 +96,30 @@ def student_update(request, pk):
 
 @login_required
 @require_POST
+def student_set_username(request, pk):
+    """O'quvchining loginini o'qituvchi o'zgartiradi."""
+    student = get_object_or_404(Student, pk=pk)
+    try:
+        services.set_username(student, request.POST.get("username"))
+    except services.AccountError as e:
+        messages.error(request, f"Login o'zgarmadi: {e.message}")
+    else:
+        messages.success(request, f"{student.full_name} uchun yangi login: {student.username}. Uni o'quvchiga ayting")
+    return redirect("student_detail", pk=pk)
+
+
+@login_required
+@require_POST
 def student_set_code(request, pk):
-    """O'quvchining kirish kodini (parolini) o'qituvchi yangisiga almashtiradi: eski kodni bilish shart emas."""
+    """O'quvchining parolini o'qituvchi yangisiga almashtiradi: eskisini bilish shart emas."""
     student = get_object_or_404(Student, pk=pk)
     try:
         services.set_code(student, request.POST.get("code"), request.POST.get("code2"))
     except services.AccountError as e:
-        messages.error(request, f"Kod o'zgarmadi: {e.message}")
+        messages.error(request, f"Parol o'zgarmadi: {e.message}")
     else:
-        messages.success(request, f"{student.full_name} uchun yangi kirish kodi saqlandi. Uni o'quvchiga ayting: "
-                                  "eski kod endi ishlamaydi")
+        messages.success(request, f"{student.full_name} uchun yangi parol saqlandi. Uni o'quvchiga ayting: "
+                                  "eski parol endi ishlamaydi")
     return redirect("student_detail", pk=pk)
 
 

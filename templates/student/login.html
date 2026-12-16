@@ -12,14 +12,21 @@
     <input type="hidden" name="next" value="{{ next }}">
     <div class="text-center">
       <span class="icon-chip lg ic-brand mx-auto"><i data-lucide="key-round"></i></span>
-      <h1 class="font-kid font-extrabold text-2xl mt-3">Shaxsiy kodingni kirit</h1>
-      <p class="text-sm text-slate-500 font-semibold mt-0.5">Ro'yxatdan o'tganda o'ylab topgan kodingni yoz</p>
+      <h1 class="font-kid font-extrabold text-2xl mt-3">Hisobingga kir</h1>
+      <p class="text-sm text-slate-500 font-semibold mt-0.5">Login va parolingni yoz. Login odatda isming bo'ladi (masalan: ali)</p>
+    </div>
+    <div class="relative">
+      <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><i data-lucide="user-round" class="w-5 h-5"></i></span>
+      <input name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" {% if not username %}autofocus{% endif %} required
+             placeholder="Login" aria-label="Login"
+             class="w-full border-2 {% if error %}border-bad/70{% else %}border-slate-200{% endif %} rounded-2xl pl-12 pr-4 py-3 text-xl font-kid font-extrabold focus:border-brand outline-none">
     </div>
     <div class="relative" x-data="{ show: false }">
-      <input name="code" type="password" :type="show ? 'text' : 'password'" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" autofocus required
-             placeholder="••••••" aria-label="Shaxsiy kod"
-             class="w-full border-2 {% if error %}border-bad/70{% else %}border-slate-200{% endif %} rounded-2xl pl-12 pr-12 py-3 text-center text-2xl tracking-widest font-kid font-extrabold focus:border-brand outline-none">
-      <button type="button" @click="show = !show" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-xl text-slate-400 hover:text-brand hover:bg-slate-50" :aria-label="show ? 'Kodni yashirish' : 'Kodni ko\'rsatish'">
+      <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><i data-lucide="key-round" class="w-5 h-5"></i></span>
+      <input name="code" type="password" :type="show ? 'text' : 'password'" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" {% if username %}autofocus{% endif %} required
+             placeholder="Parol" aria-label="Parol"
+             class="w-full border-2 {% if error %}border-bad/70{% else %}border-slate-200{% endif %} rounded-2xl pl-12 pr-12 py-3 text-xl font-kid font-extrabold focus:border-brand outline-none">
+      <button type="button" @click="show = !show" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-xl text-slate-400 hover:text-brand hover:bg-slate-50" :aria-label="show ? 'Parolni yashirish' : 'Parolni ko\'rsatish'">
         <span x-show="!show"><i data-lucide="eye" class="w-5 h-5"></i></span><span x-show="show" x-cloak><i data-lucide="eye-off" class="w-5 h-5"></i></span>
       </button>
     </div>

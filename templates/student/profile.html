@@ -8,21 +8,32 @@
     {% include "students/_icon.html" with color=student.color cls="w-20 h-20" %}
     <div class="flex-1 min-w-0">
       <h1 class="font-kid font-extrabold text-3xl leading-tight">{{ student.first_name }} {{ student.last_name }}</h1>
-      <p class="muted font-semibold">{{ student.school_class.name }} sinf</p>
+      <p class="muted font-semibold">{{ student.school_class.name }} sinf · login: <b class="font-mono" x-text="username">{{ student.username }}</b></p>
       <p class="text-xs muted mt-1">Ism va sinfni faqat o'qituvchi o'zgartira oladi.</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <button class="btn-3d btn-ghost sm" @click="open=!open">🔑 Kodni o'zgartirish</button>
+      <button class="btn-3d btn-ghost sm" @click="openLogin=!openLogin; open=false">👤 Loginni o'zgartirish</button>
+      <button class="btn-3d btn-ghost sm" @click="open=!open; openLogin=false">🔑 Parolni o'zgartirish</button>
       <form method="post" action="{% url 'student_logout' %}">{% csrf_token %}<button class="btn-3d btn-bad sm">Chiqish</button></form>
     </div>
   </div>
 
-  <!-- kodni o'zgartirish -->
+  <!-- loginni o'zgartirish -->
+  <form x-show="openLogin" x-cloak @submit.prevent="submitLogin" class="card p-5 space-y-3 max-w-md">
+    <h2 class="font-kid font-extrabold text-xl">Loginni o'zgartirish</h2>
+    <input x-model="newLogin" @input="newLogin = newLogin.toLowerCase().replace(/[^a-z0-9_.]/g,'')" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"
+           placeholder="Yangi login" class="input font-mono" aria-label="Yangi login">
+    <p class="text-xs muted">3–30 ta belgi: lotin harflari, raqamlar, «_» va «.». Lotin harfi bilan boshlansin.</p>
+    <p x-show="loginMsg" class="text-sm font-bold" :class="loginOk ? 'text-ok-dark' : 'text-bad-dark'" x-text="loginMsg"></p>
+    <button class="btn-3d btn-brand sm" :disabled="busy">Saqlash</button>
+  </form>
+
+  <!-- parolni o'zgartirish -->
   <form x-show="open" x-cloak @submit.prevent="submit" class="card p-5 space-y-3 max-w-md">
-    <h2 class="font-kid font-extrabold text-xl">Kodni o'zgartirish</h2>
-    <input x-model="current" type="password" autocomplete="off" placeholder="Hozirgi kod" class="input" aria-label="Hozirgi kod">
-    <input x-model="code" type="password" autocomplete="off" maxlength="20" placeholder="Yangi kod (6–20 ta lotin harf/raqam)" class="input" aria-label="Yangi kod">
-    <input x-model="code2" type="password" autocomplete="off" maxlength="20" placeholder="Yangi kodni qayta kiriting" class="input" aria-label="Yangi kodni qayta kiriting">
+    <h2 class="font-kid font-extrabold text-xl">Parolni o'zgartirish</h2>
+    <input x-model="current" type="password" autocomplete="current-password" placeholder="Hozirgi parol" class="input" aria-label="Hozirgi parol">
+    <input x-model="code" type="password" autocomplete="new-password" maxlength="20" placeholder="Yangi parol (6–20 ta lotin harf/raqam)" class="input" aria-label="Yangi parol">
+    <input x-model="code2" type="password" autocomplete="new-password" maxlength="20" placeholder="Yangi parolni qayta kiriting" class="input" aria-label="Yangi parolni qayta kiriting">
     <p x-show="msg" class="text-sm font-bold" :class="ok ? 'text-ok-dark' : 'text-bad-dark'" x-text="msg"></p>
     <button class="btn-3d btn-brand sm" :disabled="busy">Saqlash</button>
   </form>
@@ -61,6 +72,20 @@
 function codeChange() {
   return {
     open: false, current: '', code: '', code2: '', msg: '', ok: false, busy: false,
+    openLogin: false, username: '{{ student.username|escapejs }}', newLogin: '{{ student.username|escapejs }}', loginMsg: '', loginOk: false,
+    async submitLogin() {
+      this.loginMsg = ''; this.busy = true;
+      try {
+        const r = await fetch('{% url "student_change_username" %}', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+          body: JSON.stringify({ username: this.newLogin }),
+        });
+        const d = await r.json();
+        this.loginOk = !!d.ok; this.loginMsg = d.ok ? 'Login o\'zgartirildi ✓ Endi shu login bilan kirasan' : d.message;
+        if (d.ok) { this.username = this.newLogin = d.username; }
+      } catch (e) { this.loginOk = false; this.loginMsg = "Aloqa xatosi"; }
+      this.busy = false;
+    },
     async submit() {
       this.msg = ''; this.busy = true;
       try {
@@ -69,7 +94,7 @@ function codeChange() {
           body: JSON.stringify({ current: this.current, code: this.code, code2: this.code2 }),
         });
         const d = await r.json();
-        this.ok = !!d.ok; this.msg = d.ok ? 'Kod o\'zgartirildi ✓ Yangi kodni yozib qo\'y!' : d.message;
+        this.ok = !!d.ok; this.msg = d.ok ? 'Parol o\'zgartirildi ✓ Yangi parolni yozib qo\'y!' : d.message;
         if (d.ok) { this.current = this.code = this.code2 = ''; }
       } catch (e) { this.ok = false; this.msg = "Aloqa xatosi"; }
       this.busy = false;

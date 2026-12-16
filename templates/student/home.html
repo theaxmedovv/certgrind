@@ -65,16 +65,30 @@
         <span class="icon-chip lg solid ic-brand"><i data-lucide="gamepad-2"></i></span>
         <div class="min-w-0"><h2>Guruh o'yini</h2><p class="text-sm font-bold muted">O'qituvchi ochgan xonaga qo'shil va sinfdoshlaring bilan bellash</p></div>
       </div>
+      {% for r in class_rooms %}
+      <form @submit.prevent="joinClass({{ r.pk }}, $event)" class="rounded-2xl bg-soft p-3 space-y-2">
+        <div class="flex items-center gap-2 font-extrabold"><i data-lucide="users" class="w-4 h-4 flex-none text-brand"></i>
+          <span class="truncate">{{ r.name }}</span>
+          <span class="chip ml-auto flex-none">{% if r.status == "waiting" %}kutilmoqda{% else %}boshlangan{% endif %}</span></div>
+        <div class="grid grid-cols-[1fr_auto] gap-2">
+          <input name="password" type="password" placeholder="Xona paroli" autocomplete="off" aria-label="«{{ r.name }}» xonasi paroli"
+                 class="input !rounded-2xl text-center text-lg font-bold">
+          <button class="btn-3d btn-brand" :disabled="busy"><span x-show="!busy">Qo'shilish</span><span x-show="busy" x-cloak>...</span></button>
+        </div>
+        <p x-show="roomError === {{ r.pk }} && error" x-cloak class="text-bad-dark dark:text-bad font-bold text-sm" x-text="error"></p>
+      </form>
+      {% endfor %}
       {% if open_room %}
+      {% if class_rooms %}<p class="text-xs font-extrabold muted uppercase">Boshqa xonaga: xona raqami va parol</p>{% endif %}
       <form @submit.prevent="join" class="grid sm:grid-cols-[1fr_1fr_auto] gap-2 mt-auto">
         <input x-model="code" inputmode="numeric" maxlength="6" placeholder="Xona raqami" autocomplete="off" aria-label="Xona raqami"
                class="input !rounded-2xl text-center text-xl tracking-[.3em] font-kid font-extrabold">
         <input x-model="password" type="password" placeholder="Parol" autocomplete="off" aria-label="Xona paroli"
                class="input !rounded-2xl text-center text-lg font-bold">
         <button class="btn-3d btn-brand" :disabled="busy"><span x-show="!busy">Qo'shilish</span><span x-show="busy" x-cloak>...</span></button>
-        <p x-show="error" x-cloak class="sm:col-span-3 text-bad-dark dark:text-bad font-bold text-sm" x-text="error"></p>
+        <p x-show="error && !roomError" x-cloak class="sm:col-span-3 text-bad-dark dark:text-bad font-bold text-sm" x-text="error"></p>
       </form>
-      {% else %}
+      {% elif not class_rooms %}
       <p class="mt-auto text-sm font-bold muted bg-soft rounded-2xl p-3 flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 flex-none"></i> Hozir ochiq xona yo'q. O'qituvchi xona ochganda shu yerdan qo'shilasan.</p>
       {% endif %}
     </div>
@@ -137,23 +151,33 @@
 <script>
 function homeJoin() {
   return {
-    code: '', password: '', error: '', busy: false,
+    code: '', password: '', error: '', busy: false, roomError: 0,
     resume(token) { try { localStorage.setItem('pt', token); } catch (e) {} },
     async join() {
-      this.error = '';
+      this.error = ''; this.roomError = 0;
       if (this.code.length !== 6) return (this.error = "Xona raqami 6 ta raqamdan iborat 🙂");
       if (!this.password) return (this.error = "Xona parolini kiriting 🙂");
+      await this.send({ code: this.code, password: this.password }, "Parol yoki xona raqami noto'g'ri, yana urinib ko'r 🙂");
+    },
+    // sinf uchun ochilgan xona: faqat parol
+    async joinClass(roomId, e) {
+      this.error = ''; this.roomError = roomId;
+      const password = e.target.elements.password.value;
+      if (!password) return (this.error = "Xona parolini kiriting 🙂");
+      await this.send({ room: roomId, password }, "Parol noto'g'ri, yana urinib ko'r 🙂");
+    },
+    async send(body, authMsg) {
       this.busy = true;
       try {
         const r = await fetch('{% url "join_api" %}', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
-          body: JSON.stringify({ code: this.code, password: this.password }),
+          body: JSON.stringify(body),
         });
         const d = await r.json();
         if (!d.ok) {
           this.busy = false;
-          const friendly = { auth: "Parol yoki xona raqami noto'g'ri, yana urinib ko'r 🙂", finished: 'Bu test allaqachon tugagan 🙂' };
+          const friendly = { auth: authMsg, finished: 'Bu test allaqachon tugagan 🙂' };
           return (this.error = friendly[d.code] || d.message);
         }
         localStorage.setItem('pt', d.token);

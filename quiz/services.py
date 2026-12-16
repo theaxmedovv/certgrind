@@ -102,14 +102,28 @@ def _finish_participant(p, now=None):
 
 
 # ---------------------------------------------------------------- kirish
-def join_room(code, password, student):
-    """Faqat hisobiga kirgan o'quvchi, xona raqami va paroli bilan. Ism va sinf profildan olinadi."""
+def class_rooms(student):
+    """O'quvchining sinfi uchun ochilgan, hali tugamagan xonalar (bosh sahifada parol bilan kirish uchun)."""
+    return list(Room.objects.filter(school_class_id=student.school_class_id)
+                .exclude(status=R.FINISHED).order_by("-created_at"))
+
+
+def join_room(code, password, student, room_id=None):
+    """Faqat hisobiga kirgan o'quvchi. Hamma uchun xonaga: xona raqami + parol; sinf xonasiga (room_id):
+    faqat parol. Sinf xonasiga boshqa sinf o'quvchisi kira olmaydi. Ism va sinf profildan olinadi."""
     code = (code or "").strip()
     if student is None or not student.is_active:
         raise GameError("auth", "Avval hisobingga kir")
-    room = Room.objects.filter(code=code).first()
-    if not room or not room.check_password(password or ""):
-        raise GameError("auth", "Xona raqami yoki parol noto'g'ri")
+    if room_id:
+        room = Room.objects.filter(pk=room_id, school_class_id=student.school_class_id).first()
+        if not room or not room.check_password(password or ""):
+            raise GameError("auth", "Parol noto'g'ri")
+    else:
+        room = Room.objects.filter(code=code).first()
+        if not room or not room.check_password(password or ""):
+            raise GameError("auth", "Xona raqami yoki parol noto'g'ri")
+    if room.school_class_id and room.school_class_id != student.school_class_id:
+        raise GameError("class", f"Bu xona {room.school_class.name} sinf uchun")
     # bitta o'quvchi — xonada bitta ishtirokchi: qayta kirsa o'sha yozuv qaytadi
     existing = Participant.objects.filter(room=room, student=student).first()
     if existing:

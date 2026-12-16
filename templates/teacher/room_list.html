@@ -10,7 +10,7 @@
   {% for r in rooms %}
   <div class="card p-5 space-y-2 hover:-translate-y-0.5 transition">
     <div class="flex justify-between items-start gap-2">
-      <h2 class="font-extrabold text-lg">{{ r.name }}</h2>
+      <h2 class="font-extrabold text-lg">{{ r.name }}{% if r.school_class %} <span class="chip align-middle">{{ r.school_class.name }} sinf</span>{% endif %}</h2>
       <span class="chip {% if r.status == 'finished' %}!bg-line !text-muted{% elif r.status == 'waiting' %}!bg-sun/30 !text-sun-dark{% else %}!bg-ok/20 !text-ok-dark{% endif %}">{{ r.get_status_display }}</span>
     </div>
     <div class="font-kid font-extrabold text-3xl tracking-widest text-brand num">{{ r.code }}</div>

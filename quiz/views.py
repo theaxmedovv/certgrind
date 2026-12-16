@@ -40,10 +40,12 @@ def join_api(request):
         return JsonResponse({"ok": False, "message": "Avval hisobingga kir", "code": "login"}, status=401)
     try:
         data = json.loads(request.body or "{}")
-        p = services.join_room(data.get("code"), data.get("password"), student)
+        room_id = data.get("room")
+        room_id = int(room_id) if room_id not in (None, "") else None
+        p = services.join_room(data.get("code"), data.get("password"), student, room_id=room_id)
     except GameError as e:
         return JsonResponse({"ok": False, "message": e.message, "code": e.code}, status=400)
-    except ValueError:
+    except (ValueError, TypeError):
         return JsonResponse({"ok": False, "message": "Noto'g'ri so'rov"}, status=400)
     resp = JsonResponse({"ok": True, "token": p.session_token})
     # token cookie'da ham saqlanadi: WebSocket faqat shu brauzerdan ochila oladi

@@ -50,25 +50,31 @@
       </div>
     </form>
 
-    <!-- 3-qadam: shaxsiy login kodi -->
+    <!-- 3-qadam: login va parol -->
     <form x-show="step===3" @submit.prevent="submit" class="space-y-3">
-      <h1 class="font-kid font-extrabold text-2xl text-center">Shaxsiy kodingni o'ylab top</h1>
+      <h1 class="font-kid font-extrabold text-2xl text-center">Login va parol</h1>
+      <div>
+        <label class="font-extrabold text-sm text-slate-600">Login</label>
+        <input x-model="username" @input="username = username.toLowerCase().replace(/[^a-z0-9_.]/g,''); error=''; field=''" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false"
+               class="w-full border-2 rounded-2xl px-4 py-3 text-xl font-bold focus:border-brand outline-none" :class="field==='username' ? 'border-bad' : 'border-slate-200'">
+        <p class="text-xs font-semibold text-slate-500 mt-1">Ismingdan tuzildi, xohlasang o'zgartir: 3–30 ta lotin harfi, raqam, «_» yoki «.»</p>
+      </div>
       <ul class="text-xs font-semibold text-slate-500 space-y-0.5">
-        <li :class="lenOk ? 'text-ok-dark' : ''"><span x-text="lenOk ? '✓' : '•'"></span> 6–20 ta belgi, faqat lotin harflari va raqamlar</li>
+        <li :class="lenOk ? 'text-ok-dark' : ''"><span x-text="lenOk ? '✓' : '•'"></span> Parol: 6–20 ta belgi, faqat lotin harflari va raqamlar</li>
         <li>• Katta-kichik harf farqlanmaydi</li>
-        <li>• Juda oddiy kodlar (123456, qwerty, parol...) qabul qilinmaydi</li>
+        <li>• Juda oddiy parollar (123456, qwerty, parol...) qabul qilinmaydi</li>
       </ul>
       <div>
-        <label class="font-extrabold text-sm text-slate-600">Kod</label>
+        <label class="font-extrabold text-sm text-slate-600">Parol</label>
         <input x-model="code" @input="code = code.replace(/[^A-Za-z0-9]/g,''); error=''; field=''" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" :type="show ? 'text' : 'password'"
                class="w-full border-2 rounded-2xl px-4 py-3 text-xl font-bold tracking-wider focus:border-brand outline-none" :class="field==='code' ? 'border-bad' : 'border-slate-200'">
       </div>
       <div>
-        <label class="font-extrabold text-sm text-slate-600">Kodni qayta kiriting</label>
+        <label class="font-extrabold text-sm text-slate-600">Parolni qayta kiriting</label>
         <input x-model="code2" @input="code2 = code2.replace(/[^A-Za-z0-9]/g,''); error=''; field=''" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" :type="show ? 'text' : 'password'"
                class="w-full border-2 rounded-2xl px-4 py-3 text-xl font-bold tracking-wider focus:border-brand outline-none" :class="field==='code2' ? 'border-bad' : 'border-slate-200'">
       </div>
-      <label class="flex items-center gap-2 text-sm font-semibold text-slate-600"><input type="checkbox" x-model="show" class="w-4 h-4"> Kodni ko'rsat</label>
+      <label class="flex items-center gap-2 text-sm font-semibold text-slate-600"><input type="checkbox" x-model="show" class="w-4 h-4"> Parolni ko'rsat</label>
       <p x-show="error" class="text-bad-dark font-bold text-sm text-center" x-text="error"></p>
       <div class="flex gap-3">
         <button type="button" @click="step=2" class="btn-3d btn-ghost" aria-label="Orqaga">←</button>
@@ -76,12 +82,15 @@
       </div>
     </form>
 
-    <!-- Kodingni yozib qo'y! -->
+    <!-- Login va parolni yozib qo'y! -->
     <div x-show="step===4" class="space-y-4 text-center">
-      <h1 class="font-kid font-extrabold text-3xl">Kodingni yozib qo'y! ✍️</h1>
-      <p class="text-sm font-semibold text-slate-500">Bu kod keyin hech qayerda ko'rsatilmaydi. Uni yo'qotsang, hisobingga kira olmaysan.</p>
-      <div class="bg-brand/10 border-2 border-dashed border-brand rounded-3xl py-6 px-3">
-        <div class="font-kid font-extrabold text-5xl sm:text-6xl tracking-widest break-all select-all" x-text="code.toUpperCase()"></div>
+      <h1 class="font-kid font-extrabold text-3xl">Login va parolingni yozib qo'y! ✍️</h1>
+      <p class="text-sm font-semibold text-slate-500">Parol keyin hech qayerda ko'rsatilmaydi. Unutsang, o'qituvchingdan yangisini so'ra.</p>
+      <div class="bg-brand/10 border-2 border-dashed border-brand rounded-3xl py-5 px-3 space-y-3">
+        <div><div class="text-xs font-extrabold uppercase text-slate-500">Login</div>
+          <div class="font-kid font-extrabold text-4xl break-all select-all" x-text="username"></div></div>
+        <div><div class="text-xs font-extrabold uppercase text-slate-500">Parol</div>
+          <div class="font-kid font-extrabold text-4xl sm:text-5xl tracking-widest break-all select-all" x-text="code.toUpperCase()"></div></div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <button type="button" @click="saveImage" class="btn-3d btn-sun">🖼️ Rasm sifatida saqlash</button>
@@ -94,7 +103,7 @@
     <div x-show="step===5" class="space-y-4 text-center">
       <div class="text-7xl anim-breathe">🕒</div>
       <h1 class="font-kid font-extrabold text-2xl">So'roving yuborildi</h1>
-      <p class="font-semibold text-slate-600">O'qituvchi tasdiqlashini kut. Tasdiqlangach, shaxsiy kodingni kiritib kira olasan.</p>
+      <p class="font-semibold text-slate-600">O'qituvchi tasdiqlashini kut. Tasdiqlangach, login va parolingni kiritib kira olasan.</p>
       <a href="{% url 'student_login' %}" class="btn-3d btn-brand w-full">Kirish sahifasiga</a>
     </div>
   </div>
@@ -106,7 +115,7 @@ function registerForm() {
     step: 1, busy: false, shaking: false, error: '', field: '',
     class_code: '', className: '', approval: false,
     first_name: '', last_name: '', dup: false, dupOk: false,
-    code: '', code2: '', show: false, copied: false, pending: false,
+    username: '', suggestedFor: '', code: '', code2: '', show: false, copied: false, pending: false,
     get lenOk() { return this.code.length >= 6 && this.code.length <= 20; },
     csrf() { return document.querySelector('[name=csrfmiddlewaretoken]').value; },
     fail(msg, field) { this.error = msg; this.field = field || ''; this.shaking = false; this.$nextTick(() => (this.shaking = true)); },
@@ -131,16 +140,19 @@ function registerForm() {
       try {
         const d = await this.post('{% url "register_name" %}', { class_code: this.class_code, first_name: this.first_name, last_name: this.last_name });
         if (!d.ok) return this.fail(d.message);
+        // ismdan taklif: o'quvchi loginni o'zi o'zgartirmagan bo'lsa yangilanadi
+        if (!this.username || this.username === this.suggestedFor) { this.username = this.suggestedFor = d.username || ''; }
         if (d.duplicate) { this.dup = true; this.dupOk = true; return; }  // ogohlantirish: ikkinchi bosishda davom etadi
         this.step = 3;
       } catch (e) { this.fail("Aloqa xatosi, qayta urinib ko'r 🙂"); } finally { this.busy = false; }
     },
     async submit() {
       this.error = '';
-      if (this.code.toLowerCase() !== this.code2.toLowerCase()) return this.fail('Ikki kod bir xil emas', 'code2');
+      if (this.username.length < 3) return this.fail("Login kamida 3 ta belgidan iborat bo'lsin", 'username');
+      if (this.code.toLowerCase() !== this.code2.toLowerCase()) return this.fail('Ikki parol bir xil emas', 'code2');
       this.busy = true;
       try {
-        const d = await this.post('{% url "register_submit" %}', { class_code: this.class_code, first_name: this.first_name, last_name: this.last_name, code: this.code, code2: this.code2 });
+        const d = await this.post('{% url "register_submit" %}', { class_code: this.class_code, first_name: this.first_name, last_name: this.last_name, username: this.username, code: this.code, code2: this.code2 });
         if (!d.ok) {
           if (d.field === 'class') { this.step = 1; this.className = ''; }
           return this.fail(d.message, d.field);
@@ -150,7 +162,7 @@ function registerForm() {
     },
     afterCode() { if (this.pending) this.step = 5; else location.href = '/'; },
     async copy() {
-      const t = this.code.toUpperCase();
+      const t = 'Login: ' + this.username + '\nParol: ' + this.code.toUpperCase();
       try { await navigator.clipboard.writeText(t); }
       catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
       this.copied = true; setTimeout(() => (this.copied = false), 2000);
@@ -164,11 +176,13 @@ function registerForm() {
       g.font = '800 48px Baloo 2, Nunito, sans-serif'; g.fillText('🧠 Bilimdon', 400, 90);
       g.font = '700 28px Nunito, sans-serif'; g.fillStyle = '#d9ccff';
       g.fillText(this.first_name + ' ' + this.last_name + ' · ' + this.className, 400, 150);
-      g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.roundRect(60, 190, 680, 170, 32); g.fill();
-      g.fillStyle = '#ffc83d'; g.font = '800 ' + (this.code.length > 12 ? 60 : 84) + 'px Baloo 2, Nunito, sans-serif';
-      g.fillText(this.code.toUpperCase(), 400, 300);
+      g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.roundRect(60, 180, 680, 220, 32); g.fill();
+      g.fillStyle = '#fff'; g.font = '800 ' + (this.username.length > 16 ? 40 : 52) + 'px Baloo 2, Nunito, sans-serif';
+      g.fillText('Login: ' + this.username, 400, 265);
+      g.fillStyle = '#ffc83d'; g.font = '800 ' + (this.code.length > 12 ? 44 : 60) + 'px Baloo 2, Nunito, sans-serif';
+      g.fillText('Parol: ' + this.code.toUpperCase(), 400, 355);
       g.fillStyle = '#d9ccff'; g.font = '700 26px Nunito, sans-serif';
-      g.fillText('Shaxsiy kodim — hech kimga ko\'rsatma!', 400, 440);
+      g.fillText('Parolimni hech kimga ko\'rsatmayman!', 400, 450);
       c.toBlob((blob) => {
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bilimdon-kodim.png'; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);

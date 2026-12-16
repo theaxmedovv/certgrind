@@ -13,6 +13,7 @@ urlpatterns = [
     path("royxat/yuborish/", views.register_submit, name="register_submit"),
     path("profil/", views.profile, name="student_profile"),
     path("profil/kod/", views.change_code, name="student_change_code"),
+    path("profil/login/", views.change_username, name="student_change_username"),
     path("statistikam/", views.stats_page, name="student_stats"),
     path("hisob/urinish/<str:kind>/<int:pk>/", views.attempt_detail, name="student_attempt_detail"),
     path("mashq/", pv.index, name="practice"),

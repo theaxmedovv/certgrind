@@ -37,7 +37,11 @@ def home(request):
     student = current_student(request)
     if student is None:
         return render(request, "student/landing.html")
-    open_room = Room.objects.exclude(status=Room.Status.FINISHED).exists()
+    from quiz.services import class_rooms
+
+    my_rooms = class_rooms(student)
+    # «Hamma uchun» xonalar (sinfga bog'lanmagan): xona raqami + parol bilan
+    open_room = Room.objects.filter(school_class__isnull=True).exclude(status=Room.Status.FINISHED).exists()
     live = (
         Participant.objects.filter(student=student)
         .exclude(status__in=[Participant.Status.KICKED])
@@ -56,6 +60,7 @@ def home(request):
     return render(request, "student/home.html", {
         "student": student,
         "open_room": open_room,
+        "class_rooms": my_rooms,
         "live": live,
         "practice_enabled": practice.practice_enabled(student.school_class),
         "greeting": hello, "greeting_emoji": emoji,
@@ -77,15 +82,17 @@ def login_view(request):
         if too_many(request, "slogin", 15):
             error = "Juda ko'p urinish. Bir daqiqa kuting."
         else:
-            student = services.find_by_code(request.POST.get("code"))
+            student = services.authenticate(request.POST.get("username"), request.POST.get("code"))
             if student is None:
-                error = "Kod topilmadi. Tekshirib, qayta yoz 🙂"
+                error = "Login yoki parol noto'g'ri. Tekshirib, qayta yoz 🙂"
             elif not student.is_active:
                 error = "So'roving hali tasdiqlanmagan. O'qituvchi tasdiqlashini kut 🕒"
             else:
                 login_student(request, student)
                 return redirect(_safe_next(request))
-    return render(request, "student/login.html", {"error": error, "next": request.GET.get("next", "")})
+    return render(request, "student/login.html", {
+        "error": error, "next": request.GET.get("next", ""), "username": request.POST.get("username", "")[:30],
+    })
 
 
 @require_POST
@@ -124,18 +131,19 @@ def register_name(request):
     first, last = services.clean_name(d.get("first_name")), services.clean_name(d.get("last_name"))
     if not first or not last:
         return JsonResponse({"ok": False, "message": "Ism va familiyani yoz 🙂"})
-    return JsonResponse({"ok": True, "duplicate": services.duplicate_name_exists(c, first, last)})
+    return JsonResponse({"ok": True, "duplicate": services.duplicate_name_exists(c, first, last),
+                         "username": services.suggest_username(first)})
 
 
 @require_POST
 def register_submit(request):
-    """3-qadam: shaxsiy kod bilan ro'yxatdan o'tish."""
+    """3-qadam: login va parol bilan ro'yxatdan o'tish."""
     if too_many(request, "sreg", 15):
         return JsonResponse({"ok": False, "message": "Juda ko'p urinish. Bir daqiqa kuting."}, status=429)
     d = _json(request)
     try:
         student = services.register(
-            d.get("class_code"), d.get("first_name"), d.get("last_name"), d.get("code"), d.get("code2")
+            d.get("class_code"), d.get("first_name"), d.get("last_name"), d.get("username"), d.get("code"), d.get("code2")
         )
     except services.AccountError as e:
         return JsonResponse({"ok": False, "field": e.field, "message": e.message})
@@ -192,6 +200,18 @@ def change_code(request):
     except services.AccountError as e:
         return JsonResponse({"ok": False, "field": e.field, "message": e.message})
     return JsonResponse({"ok": True})
+
+
+@student_required
+@require_POST
+def change_username(request):
+    if too_many(request, "suser", 10):
+        return JsonResponse({"ok": False, "message": "Juda ko'p urinish. Bir daqiqa kuting."}, status=429)
+    try:
+        services.set_username(request.student, _json(request).get("username"))
+    except services.AccountError as e:
+        return JsonResponse({"ok": False, "field": e.field, "message": e.message})
+    return JsonResponse({"ok": True, "username": request.student.username})
 
 
 @student_required

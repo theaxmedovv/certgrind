@@ -5,9 +5,9 @@ from .models import ClassPracticeSetting, PracticeAttempt, Student, StudentTopic
 
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ("first_name", "last_name", "school_class", "status", "created_at", "last_active_at")
+    list_display = ("first_name", "last_name", "username", "school_class", "status", "created_at", "last_active_at")
     list_filter = ("status", "school_class")
-    search_fields = ("first_name", "last_name")
+    search_fields = ("first_name", "last_name", "username")
     exclude = ("code_hash",)  # login kodi hech qayerda ochiq ko'rsatilmaydi
 
 

@@ -5,7 +5,7 @@ from . import palette
 
 
 class Student(models.Model):
-    """O'quvchi hisobi. Shaxsiy login kodi ochiq saqlanmaydi: faqat HMAC xeshi (code_hash)."""
+    """O'quvchi hisobi: login va parol bilan kiradi. Parol ochiq saqlanmaydi: faqat HMAC xeshi (code_hash)."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "Tasdiq kutmoqda"
@@ -16,7 +16,10 @@ class Student(models.Model):
     school_class = models.ForeignKey(
         "questions.SchoolClass", on_delete=models.PROTECT, related_name="students", verbose_name="Sinf"
     )
-    code_hash = models.CharField(max_length=64, unique=True, editable=False)
+    # Kirish: login + parol. Login kichik harfda saqlanadi (students/logins.py).
+    username = models.CharField("Login", max_length=30, unique=True)
+    # Parol (shaxsiy kod) ochiq saqlanmaydi: faqat HMAC xeshi. Login bor, shuning uchun parol unikal bo'lishi shart emas.
+    code_hash = models.CharField(max_length=64, editable=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     created_at = models.DateTimeField(auto_now_add=True)
     last_active_at = models.DateTimeField("Oxirgi faollik", null=True, blank=True)

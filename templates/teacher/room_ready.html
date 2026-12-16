@@ -6,6 +6,8 @@
   <div class="card p-6 sm:p-10 text-center space-y-6" x-init="setTimeout(() => FX.confetti(false), 300)">
     <div class="text-6xl anim-pop">🎉</div>
     <h1 class="text-2xl sm:text-3xl font-extrabold">Xona tayyor: {{ room.name }}</h1>
+    {% if room.school_class %}<p class="rounded-2xl bg-ok/10 border border-ok/40 p-3 font-semibold">👥 {{ room.school_class.name }} sinf uchun:
+      xona o'quvchilarning bosh sahifasida chiqadi, ular faqat parolni yozib kiradi. Boshqa sinf o'quvchilari kira olmaydi.</p>{% endif %}
     <div class="grid md:grid-cols-2 gap-8 items-center">
       <div>
         <div class="muted font-semibold">Xona raqami</div>

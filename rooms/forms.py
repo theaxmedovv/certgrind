@@ -12,6 +12,7 @@ class RoomForm(forms.ModelForm):
     class Meta:
         model = Room
         fields = [
+            "school_class",
             "name",
             "duration_minutes",
             "interval_seconds",
@@ -24,6 +25,7 @@ class RoomForm(forms.ModelForm):
             "freeze_max_seconds",
         ]
         labels = {
+            "school_class": "Qaysi sinf uchun",
             "name": "Xona nomi",
             "duration_minutes": "Umumiy vaqt (daqiqa)",
             "interval_seconds": "Oraliq ekran vaqti (1–10 soniya)",
@@ -35,6 +37,11 @@ class RoomForm(forms.ModelForm):
             "freeze_min_seconds": "Muzlatish: eng kam (soniya)",
             "freeze_max_seconds": "Muzlatish: eng ko'p (soniya)",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["school_class"].required = False
+        self.fields["school_class"].empty_label = "Hamma uchun (xona raqami + parol)"
 
     def clean_duration_minutes(self):
         v = self.cleaned_data["duration_minutes"]
