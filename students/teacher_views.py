@@ -96,6 +96,21 @@ def student_update(request, pk):
 
 @login_required
 @require_POST
+def student_set_code(request, pk):
+    """O'quvchining kirish kodini (parolini) o'qituvchi yangisiga almashtiradi: eski kodni bilish shart emas."""
+    student = get_object_or_404(Student, pk=pk)
+    try:
+        services.set_code(student, request.POST.get("code"), request.POST.get("code2"))
+    except services.AccountError as e:
+        messages.error(request, f"Kod o'zgarmadi: {e.message}")
+    else:
+        messages.success(request, f"{student.full_name} uchun yangi kirish kodi saqlandi. Uni o'quvchiga ayting: "
+                                  "eski kod endi ishlamaydi")
+    return redirect("student_detail", pk=pk)
+
+
+@login_required
+@require_POST
 def student_decide(request, pk):
     """Tasdiqlash yoqilgan sinfdagi so'rovni qabul qilish yoki rad etish."""
     student = get_object_or_404(Student, pk=pk)

@@ -27,6 +27,33 @@
       <button class="text-sm text-bad-dark underline">Hisobni o'chirish</button></form>
   </details>
 
+  <details class="card p-4" id="set-code">
+    <summary class="font-bold cursor-pointer">🔑 Kirish kodini (parolini) o'zgartirish</summary>
+    <p class="text-sm muted mt-2">O'quvchi kodini unutgan bo'lsa, yangisini bering. Eski kodni bilish shart emas; saqlangach eski kod ishlamaydi.
+      Kod 6–20 ta lotin harfi va raqamdan iborat bo'ladi, katta-kichik harf farq qilmaydi.</p>
+    <form method="post" action="{% url 'student_set_code' student.pk %}" class="grid sm:grid-cols-4 gap-2 mt-3" autocomplete="off">{% csrf_token %}
+      <input name="code" id="new-code" minlength="6" maxlength="20" pattern="[A-Za-z0-9]{6,20}" class="input font-mono"
+             placeholder="Yangi kod" aria-label="Yangi kod" spellcheck="false" autocapitalize="off" required>
+      <input name="code2" id="new-code2" minlength="6" maxlength="20" pattern="[A-Za-z0-9]{6,20}" class="input font-mono"
+             placeholder="Yangi kodni takrorlang" aria-label="Yangi kodni takrorlang" spellcheck="false" autocapitalize="off" required>
+      <button type="button" id="gen-code" class="btn-3d btn-ghost sm">🎲 Tasodifiy kod</button>
+      <button class="btn-3d btn-brand sm">Kodni saqlash</button>
+    </form>
+  </details>
+  <script>
+    document.getElementById("gen-code").addEventListener("click", () => {
+      // chalkashadigan belgilarsiz (0/o, 1/l/i): o'quvchiga aytish va yozib olish oson
+      const abc = "abcdefghjkmnpqrstuvwxyz23456789", buf = new Uint32Array(8);
+      let code = "";
+      do {
+        crypto.getRandomValues(buf);
+        code = Array.from(buf, n => abc[n % abc.length]).join("");
+      } while (!/[a-z]/.test(code) || !/[0-9]/.test(code));
+      document.getElementById("new-code").value = code;
+      document.getElementById("new-code2").value = code;
+    });
+  </script>
+
   <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
     <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">Testlar</div><div class="font-extrabold text-3xl text-brand">{{ summary.count }}</div></div>
     <div class="card p-3 text-center"><div class="text-xs muted font-bold uppercase">O'rtacha</div><div class="font-extrabold text-3xl text-brand">{{ summary.average }}%</div></div>

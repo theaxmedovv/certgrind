@@ -84,6 +84,11 @@ def find_by_code(raw):
 def change_code(student, current, new, new2):
     if not student.code_hash == codes.hash_code(current):
         raise AccountError("current", "Hozirgi kod noto'g'ri")
+    set_code(student, new, new2)
+
+
+def set_code(student, new, new2):
+    """Yangi kodni o'rnatadi. O'qituvchi buni hozirgi kodni bilmasdan ham qila oladi (o'quvchi kodini unutsa)."""
     normalized = validated_new_code(new, new2, exclude_id=student.id)
     student.code_hash = codes.hash_code(normalized)
     try:

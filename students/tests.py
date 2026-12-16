@@ -603,3 +603,37 @@ def test_no_avatar_anywhere(world):
     p = quiz_services.join_room(room.code, "1234", s)
     st = quiz_services.student_state(p.id)
     assert st["me"]["color"] == s.color and "avatar" not in st["me"]
+
+
+def test_teacher_sets_a_new_login_code_without_knowing_the_old_one(client, world):
+    cls = world["cls"]
+    a = make_student(cls, "Ali", "Valiyev", code="olma2025")
+    make_student(cls, "Vali", "Aliyev", code="band2025x")
+    url = reverse("student_set_code", args=[a.pk])
+    # kirmagan foydalanuvchi va o'quvchi kodni o'zgartira olmaydi
+    assert client.post(url, {"code": "Yangi2025", "code2": "Yangi2025"}).status_code == 302
+    login(client, a)
+    client.post(url, {"code": "Yangi2025", "code2": "Yangi2025"})
+    a.refresh_from_db()
+    assert a.code_hash == codes.hash_code("olma2025")
+    client.logout()
+    client.login(username="t", password="x")
+    assert client.get(url).status_code == 405                                     # faqat POST
+    page = client.get(reverse("student_detail", args=[a.pk])).content.decode()
+    assert "Kirish kodini (parolini) o'zgartirish" in page and url in page
+    # xato kodlar saqlanmaydi: juda oddiy, takrori mos emas, boshqa o'quvchida band
+    for code, code2, why in [("123456", "123456", "juda oddiy"), ("Yangi2025", "Yangi2026", "bir xil emas"),
+                             ("BAND2025X", "band2025x", "band"), ("ab", "ab", "6–20")]:
+        r = client.post(url, {"code": code, "code2": code2}, follow=True)
+        msgs = [str(m) for m in r.context["messages"]]
+        assert any(why in m for m in msgs), (code, msgs)
+        a.refresh_from_db()
+        assert a.code_hash == codes.hash_code("olma2025")
+    r = client.post(url, {"code": "Yangi2025", "code2": "yangi2025"}, follow=True)
+    assert any("yangi kirish kodi saqlandi" in str(m) for m in r.context["messages"])
+    a.refresh_from_db()
+    assert a.code_hash == codes.hash_code("yangi2025")
+    # o'quvchi yangi kod bilan kiradi, eskisi ishlamaydi
+    client.logout()
+    assert client.post(reverse("student_login"), {"code": "olma2025"}).status_code != 302
+    assert client.post(reverse("student_login"), {"code": "YANGI2025"}).status_code == 302
