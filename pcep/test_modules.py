@@ -18,6 +18,8 @@ from pcep.fingerprint import fingerprint
 from pcep.test_question_service import ORDER, SINGLE, errors_of, make
 from pcep.test_stage4 import form_post
 from pcep.views import attempt_title
+from questions.models import SchoolClass
+from students.factories import make_student
 
 pytestmark = pytest.mark.django_db
 
@@ -66,12 +68,16 @@ def test_only_an_empty_extra_module_can_be_deleted_and_official_ones_are_protect
     with pytest.raises(modules.ModuleError, match="1 ta savol bor"):
         modules.delete_extra(m)
     q.delete()
-    PcepAttempt.objects.create(mode="module", module=m)
-    with pytest.raises(modules.ModuleError, match="urinish bor"):
+    st = PcepAttempt.objects.create(mode="module", module=m,
+                                    student=make_student(SchoolClass.objects.create(name="7-A")))
+    PcepAttempt.objects.create(mode="module", module=m, user=get_user_model().objects.create_user("u2"))
+    PcepAttempt.objects.create(mode="module", module=m)                       # mehmon
+    assert [r["tries"] for r in modules.module_rows() if r["m"].number == 5] == [1]   # faqat o'quvchi urinishi
+    with pytest.raises(modules.ModuleError, match="1 ta urinish bor"):
         modules.delete_extra(m)
-    PcepAttempt.objects.all().delete()
-    modules.delete_extra(m)
-    assert not PcepModule.objects.filter(number=5).exists()
+    st.delete()
+    modules.delete_extra(m)                                  # o'qituvchi/mehmon sinovlari bloklamaydi, birga o'chadi
+    assert not PcepModule.objects.filter(number=5).exists() and not PcepAttempt.objects.exists()
     one = PcepModule.objects.create(number=1, title="Asoslar", exam_weight=18)
     for act in (modules.delete_extra, lambda x: modules.rename_extra(x, "Boshqa nom")):
         with pytest.raises(modules.ModuleError, match="Rasmiy"):

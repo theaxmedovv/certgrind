@@ -12,6 +12,8 @@ from django.utils import timezone
 from pcep import question_service as qs
 from pcep.models import PcepAttempt, PcepAttemptAnswer, PcepOption, PcepQuestion
 from pcep.test_question_service import ALL, BASE, RESPONSES, make
+from questions.models import SchoolClass
+from students.factories import make_student
 
 pytestmark = pytest.mark.django_db
 TYPES = list(ALL)
@@ -116,8 +118,11 @@ def test_list_sorts_and_paginates(client, teacher):
 def test_list_marks_used_questions_and_missing_uz(client, teacher):
     q = make(ALL["single"])[1]
     make({**ALL["order"], "uz_javob": "", "uz_nega": "", "uz_xato": "", "uz_eslab": ""})
-    att = PcepAttempt.objects.create(user=teacher, mode="practice", total=1, started_at=timezone.now())
+    att = PcepAttempt.objects.create(student=_student(), mode="practice", total=1, started_at=timezone.now())
     PcepAttemptAnswer.objects.create(attempt=att, question=q, order=0)
+    for trial in (PcepAttempt.objects.create(user=teacher, mode="practice", total=1),   # o'qituvchi sinovi va mehmon
+                  PcepAttempt.objects.create(mode="practice", total=1)):              # urinishi sanalmaydi
+        PcepAttemptAnswer.objects.create(attempt=trial, question=q, order=0)
     rows = {r["q"].question_type: r for r in client.get("/panel/pcep/savollar/").context["rows"]}
     assert rows["single"]["q"].n_used == 1 and rows["order"]["q"].n_used == 0 and rows["order"]["has_uz"] is False and rows["single"]["has_uz"]
 
@@ -249,7 +254,7 @@ def test_edit_updates_text_and_options_in_place_keeping_option_ids(client, teach
 def test_edit_keeps_past_attempts_intact(client, teacher):
     q = make(ALL["single"])[1]
     right = q.options.get(is_correct=True)
-    att = PcepAttempt.objects.create(user=teacher, mode="practice", total=1, started_at=timezone.now())
+    att = PcepAttempt.objects.create(student=_student(), mode="practice", total=1, started_at=timezone.now())
     ans = PcepAttemptAnswer.objects.create(attempt=att, question=q, order=0, selected_option_ids=[right.id])
     fields = client.get(f"/panel/pcep/savollar/{q.pk}/").context["initial"]["fields"]
     fields.update(text="Matn o'zgardi", uz_javob="Yangi tushuntirish")
@@ -315,14 +320,33 @@ def test_delete_unused_question_confirms_then_deletes(client, teacher):
     assert r.status_code == 302 and PcepQuestion.objects.count() == 0 and any("o'chirildi" in m for m in flash(r))
 
 
-def test_delete_is_blocked_when_question_was_used_in_attempts(client, teacher):
+def _student():
+    return make_student(SchoolClass.objects.get_or_create(name="7-A")[0])
+
+
+def test_delete_is_blocked_when_question_was_used_in_student_attempts(client, teacher):
     q = make(ALL["single"])[1]
-    att = PcepAttempt.objects.create(user=teacher, mode="practice", total=1, started_at=timezone.now())
+    att = PcepAttempt.objects.create(student=_student(), mode="practice", total=1, started_at=timezone.now())
     ans = PcepAttemptAnswer.objects.create(attempt=att, question=q, order=0)
     assert client.get(f"/panel/pcep/savollar/{q.pk}/ochirish/").context["used"] == 1
     r = client.post(f"/panel/pcep/savollar/{q.pk}/ochirish/")
     assert r.status_code == 302 and any("o'chirilmaydi" in m for m in flash(r))
     assert PcepQuestion.objects.filter(pk=q.pk).exists() and PcepAttemptAnswer.objects.filter(pk=ans.pk).exists()
+
+
+def test_teacher_and_guest_trials_do_not_block_deleting_and_go_with_the_question(client, teacher):
+    q, other = make(ALL["single"])[1], make(ALL["order"])[1]
+    trials = [PcepAttempt.objects.create(user=teacher, mode="practice", total=2), PcepAttempt.objects.create(mode="practice", total=2)]
+    for att in trials:
+        PcepAttemptAnswer.objects.create(attempt=att, question=q, order=0)
+        PcepAttemptAnswer.objects.create(attempt=att, question=other, order=1)
+    kept = PcepAttempt.objects.create(user=teacher, mode="practice", total=1)     # bu savolsiz sinov qoladi
+    PcepAttemptAnswer.objects.create(attempt=kept, question=other, order=0)
+    assert client.get(f"/panel/pcep/savollar/{q.pk}/ochirish/").context["used"] == 0
+    r = client.post(f"/panel/pcep/savollar/{q.pk}/ochirish/")
+    assert r.status_code == 302 and any("o'chirildi" in m for m in flash(r))
+    assert not PcepQuestion.objects.filter(pk=q.pk).exists()
+    assert list(PcepAttempt.objects.all()) == [kept] and PcepQuestion.objects.filter(pk=other.pk).exists()
 
 
 # ================= jonli preview =================

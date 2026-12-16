@@ -93,10 +93,13 @@ def delete_extra(module):
     n = module.questions.count()
     if n:
         raise ModuleError(f"{module.number}-modulda {n} ta savol bor. Avval ularni o'chiring yoki boshqa modulga o'tkazing")
-    n = PcepAttempt.objects.filter(module=module).count()
+    n = PcepAttempt.objects.filter(module=module, student__isnull=False).count()
     if n:
         raise ModuleError(f"{module.number}-modul bo'yicha {n} ta urinish bor: o'quvchilar natijalari buzilmasligi uchun o'chirilmaydi")
-    module.delete()
+    # O'qituvchi (yoki mehmon)ning sinov urinishlari hisobga olinmaydi: modul bilan birga o'chadi
+    with transaction.atomic():
+        PcepAttempt.objects.filter(module=module, student__isnull=True).delete()
+        module.delete()
 
 
 def module_rows():
@@ -104,6 +107,7 @@ def module_rows():
     boshqa banklardagi (practice/final) savollari va modul testi urinishlari soni."""
     own = dict(PcepQuestion.objects.filter(bank="module").values_list("module__number").annotate(n=Count("id")))
     other = dict(PcepQuestion.objects.exclude(bank="module").values_list("module__number").annotate(n=Count("id")))
-    tries = dict(PcepAttempt.objects.filter(mode="module").values_list("module__number").annotate(n=Count("id")))
+    tries = dict(PcepAttempt.objects.filter(mode="module", student__isnull=False)  # faqat o'quvchilar urinishlari
+                 .values_list("module__number").annotate(n=Count("id")))
     return [{"m": m, "n": own.get(m.number, 0), "other": other.get(m.number, 0), "tries": tries.get(m.number, 0)}
             for m in all_modules()]

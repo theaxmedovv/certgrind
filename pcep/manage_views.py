@@ -17,6 +17,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, When
 from django.db.models.functions import Length
 from django.http import Http404, HttpResponse, JsonResponse
@@ -202,7 +203,8 @@ def _bool_filter(request, name):
 @login_required
 def question_list(request):
     g = request.GET
-    qset = PcepQuestion.objects.select_related("module").prefetch_related("options").annotate(n_used=Count("pcepattemptanswer"))
+    qset = PcepQuestion.objects.select_related("module").prefetch_related("options").annotate(
+        n_used=Count("pcepattemptanswer", filter=Q(pcepattemptanswer__attempt__student__isnull=False)))
     text = g.get("q", "").strip()
     if text:
         cond = Q(text__icontains=text) | Q(code__icontains=text) | Q(source_file__icontains=text)
@@ -320,8 +322,13 @@ def _check_for_form(fields, existing):
     return data, errs, warns, dup
 
 
+def _student_uses(q):
+    """Savol o'quvchilarning nechta javobida ishlatilgan. O'qituvchi (va mehmon)ning sinov urinishlari sanalmaydi."""
+    return PcepAttemptAnswer.objects.filter(question=q, attempt__student__isnull=False).count()
+
+
 def _question_form(request, qtype, existing=None):
-    used = PcepAttemptAnswer.objects.filter(question=existing).count() if existing else 0
+    used = _student_uses(existing) if existing else 0
     errors, warnings, dup = {}, {}, None
     if request.method == "POST":
         fields = _form_fields_from_post(request.POST, qtype)
@@ -444,14 +451,17 @@ def question_copy(request, pk):
 @login_required
 def question_delete(request, pk):
     q = get_object_or_404(PcepQuestion.objects.select_related("module"), pk=pk)
-    used = PcepAttemptAnswer.objects.filter(question=q).count()
+    used = _student_uses(q)
     if request.method == "POST":
         if used:  # PcepAttemptAnswer CASCADE: o'chirsak o'quvchilar urinishlari/natijalari buziladi, shuning uchun bloklanadi
             messages.error(request, f"Savol #{q.pk} {used} ta urinishda ishlatilgan, shuning uchun o'chirilmaydi "
                                     "(o'quvchilar natijalari buzilmasligi uchun). Uni tahrirlashingiz mumkin.")
             return redirect("pcep:manage_delete", pk=q.pk)
         label = f"#{q.pk} ({q.bank}, № {q.source_ref})"
-        q.delete()
+        with transaction.atomic():
+            # o'qituvchi/mehmon sinov urinishlari hisobga olinmaydi: savol bilan birga o'chadi (yarim urinish qolmasin)
+            PcepAttempt.objects.filter(student__isnull=True, answers__question=q).delete()
+            q.delete()
         messages.success(request, f"Savol o'chirildi: {label}")
         return redirect("pcep:manage")
     return render(request, "pcep/manage/delete.html", {"q": q, "used": used, "preview": describe_question(q)})
