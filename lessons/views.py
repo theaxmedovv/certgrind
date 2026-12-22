@@ -1,5 +1,12 @@
-"""Python darslari: o'quvchi kabinetida (/darslar/) va o'qituvchi panelida (/panel/darslar/)."""
+"""Darslar: o'quvchi kabinetida va o'qituvchi panelida.
+
+* Python kursi: /darslar/, /darslar/<slug>/ va /panel/darslar/;
+* Frontend (HTML va CSS) kursi: /frontend/, /frontend/<slug>/ va /panel/frontend/.
+
+Sahifalar bitta: kurs URL'dagi ``course`` argumenti bilan tanlanadi (``content.COURSES``).
+"""
 from collections import Counter, defaultdict
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -13,112 +20,128 @@ from students.auth import current_student, member_required, shell
 from . import content
 from .models import LessonProgress
 
-member = member_required("lessons:index")
 
 
-def _lesson_or_404(slug):
-    lesson = content.get(slug)
+def member(view):
+    """Faqat kirgan o'quvchi yoki o'qituvchi; POST'dan keyin kirish sahifasi shu kurs ro'yxatiga qaytaradi."""
+
+    @wraps(view)
+    def wrapper(request, *args, course="python", **kwargs):
+        guarded = member_required(content.COURSES[course].index_url)(view)
+        return guarded(request, *args, course=course, **kwargs)
+
+    return wrapper
+
+
+def _lesson_or_404(course, slug):
+    lesson = course.get(slug)
     if lesson is None:
         raise Http404("Bunday dars yo'q")
     return lesson
 
 
-def progress_map(student):
+def progress_map(student, course=content.PYTHON):
     if student is None:
         return {}
-    return {p.lesson: p for p in LessonProgress.objects.filter(student=student)}
+    return {p.lesson: p for p in LessonProgress.objects.filter(student=student, course=course.key)}
 
 
-def next_lesson(lessons, progress):
+def next_lesson(lessons, progress, course=content.PYTHON):
     """Davom ettirish uchun dars: oxirgi ochilgan, lekin tugatilmagan dars; bo'lmasa birinchi tugatilmagani."""
-    unfinished = [p for p in progress.values() if p.completed_at is None and content.get(p.lesson)]
+    unfinished = [p for p in progress.values() if p.completed_at is None and course.get(p.lesson)]
     if unfinished:
-        return content.get(max(unfinished, key=lambda p: p.seen_at).lesson)
+        return course.get(max(unfinished, key=lambda p: p.seen_at).lesson)
     return next((x for x in lessons if x.slug not in progress or progress[x.slug].completed_at is None), None)
 
 
-def summary_for(student):
-    """O'quvchi bosh sahifasi uchun qisqa holat."""
-    lessons = content.all_lessons()
-    progress = progress_map(student)
+def summary_for(student, course="python"):
+    """O'quvchi bosh sahifasi uchun qisqa holat (kurs: «python» yoki «frontend»)."""
+    course = content.COURSES[course]
+    lessons = course.all_lessons()
+    progress = progress_map(student, course)
     done = sum(1 for x in lessons if x.slug in progress and progress[x.slug].completed_at)
     return {"total": len(lessons), "done": done, "pct": round(100 * done / len(lessons)) if lessons else 0,
-            "next": next_lesson(lessons, progress), "started": bool(progress)}
+            "next": next_lesson(lessons, progress, course), "started": bool(progress)}
 
 
 @member
-def index(request):
+def index(request, course):
+    course = content.COURSES[course]
     student = current_student(request)
-    lessons = content.all_lessons()
-    progress = progress_map(student)
+    lessons = course.all_lessons()
+    progress = progress_map(student, course)
     done = {slug for slug, p in progress.items() if p.completed_at}
     parts = []
-    for key, title, emoji, items in content.grouped(lessons):
+    for key, title, emoji, items in course.grouped(lessons):
         parts.append({"key": key, "title": title, "emoji": emoji, "done": sum(1 for x in items if x.slug in done),
                       "lessons": [{"l": x, "p": progress.get(x.slug)} for x in items]})
     n_done = sum(1 for x in lessons if x.slug in done)
     return render(request, "lessons/index.html", shell(
-        request, parts=parts, total=len(lessons), done=n_done,
+        request, course=course, courses=content.COURSES.values(), parts=parts, total=len(lessons), done=n_done,
         pct=round(100 * n_done / len(lessons)) if lessons else 0,
-        next=next_lesson(lessons, progress) if student else (lessons[0] if lessons else None),
+        next=next_lesson(lessons, progress, course) if student else (lessons[0] if lessons else None),
         started=bool(progress), minutes=sum(x.minutes for x in lessons),
+        tasks=sum(len(x.tasks) for x in lessons),
     ))
 
 
 @member
-def detail(request, slug):
-    lesson = _lesson_or_404(slug)
+def detail(request, slug, course):
+    course = content.COURSES[course]
+    lesson = _lesson_or_404(course, slug)
     student = current_student(request)
     progress = None
     if student:
-        progress, created = LessonProgress.objects.get_or_create(student=student, lesson=lesson.slug)
+        progress, created = LessonProgress.objects.get_or_create(student=student, course=course.key, lesson=lesson.slug)
         if not created:
             progress.save(update_fields=["seen_at"])   # «davom ettirish» uchun oxirgi ko'rilgan vaqt
-    prev, nxt = content.neighbors(lesson)
-    pmap = progress_map(student)
+    prev, nxt = course.neighbors(lesson)
+    pmap = progress_map(student, course)
     part_lessons = [{"l": x, "done": bool(pmap.get(x.slug) and pmap[x.slug].completed_at)}
-                    for x in content.all_lessons() if x.part == lesson.part]
+                    for x in course.all_lessons() if x.part == lesson.part]
     return render(request, "lessons/detail.html", shell(
-        request, lesson=lesson, progress=progress, prev=prev, next=nxt, part_lessons=part_lessons,
-        done_count=sum(1 for p in pmap.values() if p.completed_at), total=len(content.all_lessons()),
+        request, course=course, lesson=lesson, progress=progress, prev=prev, next=nxt, part_lessons=part_lessons,
+        done_count=sum(1 for p in pmap.values() if p.completed_at), total=len(course.all_lessons()),
     ))
 
 
 @member
 @require_POST
-def complete(request, slug):
-    lesson = _lesson_or_404(slug)
+def complete(request, slug, course):
+    course = content.COURSES[course]
+    lesson = _lesson_or_404(course, slug)
     student = current_student(request)
     if student is None:                       # o'qituvchi darsni ko'rib chiqmoqda — jarayon yozilmaydi
-        return redirect("lessons:detail", slug=lesson.slug)
+        return redirect(course.detail_url, slug=lesson.slug)
     try:
         correct = int(request.POST.get("quiz_correct", 0))
     except ValueError:
         correct = 0
     correct = max(0, min(correct, lesson.quiz_count))
-    progress, _ = LessonProgress.objects.get_or_create(student=student, lesson=lesson.slug)
+    progress, _ = LessonProgress.objects.get_or_create(student=student, course=course.key, lesson=lesson.slug)
     first_time = progress.completed_at is None
     if first_time:
         progress.completed_at = timezone.now()
     progress.quiz_total = lesson.quiz_count
     progress.quiz_correct = max(progress.quiz_correct, correct)
     progress.save()
-    _, nxt = content.neighbors(lesson)
+    _, nxt = course.neighbors(lesson)
     if first_time:
         messages.success(request, f"Barakalla! «{lesson.title}» darsi tugatildi. 🎉")
     if nxt:
-        return redirect("lessons:detail", slug=nxt.slug)
-    return redirect("lessons:index")
+        return redirect(course.detail_url, slug=nxt.slug)
+    return redirect(course.index_url)
 
 
 # ============================================================================ o'qituvchi
 @login_required
-def panel(request):
+def panel(request, course="python"):
     """O'quvchilarning darslar bo'yicha jarayoni (sinf bo'yicha)."""
     from questions.models import SchoolClass
     from students.models import Student
 
-    lessons = content.all_lessons()
+    course = content.COURSES[course]
+    lessons = course.all_lessons()
     valid = {x.slug for x in lessons}
     classes = list(SchoolClass.objects.order_by("name"))
     sel = request.GET.get("sinf", "")
@@ -128,7 +151,7 @@ def panel(request):
 
     rows = defaultdict(lambda: {"done": 0, "correct": 0, "total": 0, "last": None, "seen": None})
     per_lesson = Counter()
-    for p in LessonProgress.objects.filter(student__in=students, lesson__in=valid).order_by("seen_at"):
+    for p in LessonProgress.objects.filter(student__in=students, course=course.key, lesson__in=valid).order_by("seen_at"):
         r = rows[p.student_id]
         r["seen"], r["last"] = p.seen_at, p.lesson          # tartib: oxirgisi — eng so'nggi ko'rilgani
         if p.completed_at:
@@ -146,14 +169,14 @@ def panel(request):
         r = rows.get(s.pk) or {"done": 0, "correct": 0, "total": 0, "last": None, "seen": None}
         table.append({"s": s, "done": r["done"], "pct": round(100 * r["done"] / len(lessons)) if lessons else 0,
                       "quiz": round(100 * r["correct"] / r["total"]) if r["total"] else None,
-                      "last": content.get(r["last"]) if r["last"] else None, "seen": r["seen"]})
+                      "last": course.get(r["last"]) if r["last"] else None, "seen": r["seen"]})
     table.sort(key=lambda r: (-r["done"], r["s"].last_name, r["s"].first_name))
 
     active = [r for r in table if r["done"] or r["last"]]
     quiz = [r["quiz"] for r in table if r["quiz"] is not None]
     base = len(people) if sel.isdigit() else len(active)
     return render(request, "lessons/panel.html", {
-        "classes": classes, "sel_class": sel, "table": table[:200], "table_more": max(0, len(table) - 200),
+        "course": course, "courses": content.COURSES.values(), "classes": classes, "sel_class": sel, "table": table[:200], "table_more": max(0, len(table) - 200),
         "tiles": {"lessons": len(lessons), "minutes": sum(x.minutes for x in lessons), "active": len(active),
                   "completed": sum(per_lesson.values()), "quiz": round(sum(quiz) / len(quiz)) if quiz else None},
         "lesson_rows": [{"l": x, "n": per_lesson[x.slug], "pct": round(100 * per_lesson[x.slug] / base) if base else 0}

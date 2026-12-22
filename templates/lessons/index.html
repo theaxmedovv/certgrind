@@ -1,14 +1,23 @@
 {% extends base_template|default:"student/base.html" %}
-{% block title %}Python darslari — Bilimdon{% endblock %}
+{% block title %}{{ course.title }} — Bilimdon{% endblock %}
 {% block content %}
+<nav class="seg mb-5" aria-label="Kurslar">
+  {% for c in courses %}<a href="{% url c.index_url %}" class="{% if c.key == course.key %}on{% endif %}"{% if c.key == course.key %} aria-current="page"{% endif %}><span aria-hidden="true">{{ c.emoji }}</span> {{ c.short }}</a>{% endfor %}
+</nav>
 <div class="page-head">
   <div>
+    {% if course.key == "frontend" %}
+    <div class="eyebrow">Frontend · HTML va CSS</div>
+    <h1 class="{% if not as_teacher %}font-kid{% endif %}">Frontend darslari</h1>
+    <p class="font-semibold max-w-2xl">{{ total }} ta dars: birinchi <code class="icode">&lt;h1&gt;</code> dan flexbox, grid va animatsiyali tayyor sahifagacha. Har bir darsda qoidalar, misollar, kichik test va 5 ta topshiriq bor — kodni shu yerda o'zgartirasiz, natija yonida darhol ko'rinadi.</p>
+    {% else %}
     <div class="eyebrow">Python · dasturlash asoslari</div>
     <h1 class="{% if not as_teacher %}font-kid{% endif %}">Python darslari</h1>
     <p class="font-semibold max-w-2xl">{{ total }} ta dars: <code class="icode">print()</code> dan <code class="icode">*args, **kwargs</code> gacha. Har bir darsda misollar, kichik test va mashqlar bor — kodni shu yerning o'zida o'zgartirib, ishga tushirib ko'rasiz.</p>
+    {% endif %}
   </div>
   {% if as_teacher %}
-  <a href="{% url 'lessons:panel' %}" class="btn-3d btn-ghost"><i data-lucide="users" class="w-4 h-4"></i> O'quvchilar jarayoni</a>
+  <a href="{% url course.panel_url %}" class="btn-3d btn-ghost"><i data-lucide="users" class="w-4 h-4"></i> O'quvchilar jarayoni</a>
   {% endif %}
 </div>
 
@@ -21,7 +30,10 @@
       <h2 class="font-kid font-extrabold text-2xl sm:text-3xl mt-0.5">{{ done }} / {{ total }} dars tugatildi</h2>
       {% if next %}
       <p class="opacity-90 font-semibold mt-1">{% if started %}Davom ettiramiz{% else %}Birinchi qadam{% endif %}: {{ next.number }}-dars · {{ next.title }}</p>
-      <a href="{% url 'lessons:detail' next.slug %}" class="btn-3d btn-sun mt-4"><i data-lucide="play" class="w-5 h-5"></i> {% if started %}Davom ettirish{% else %}Boshlash{% endif %}</a>
+      <a href="{% url course.detail_url next.slug %}" class="btn-3d btn-sun mt-4"><i data-lucide="play" class="w-5 h-5"></i> {% if started %}Davom ettirish{% else %}Boshlash{% endif %}</a>
+      {% elif course.key == "frontend" %}
+      <p class="opacity-90 font-semibold mt-1">Barcha darslar tugatildi — zo'r natija! 🏆 Endi o'z sahifangizni yarating va uni GitHub Pages orqali do'stlaringizga ko'rsating.</p>
+      <a href="{% url 'lessons:index' %}" class="btn-3d btn-white mt-4"><i data-lucide="book-open" class="w-5 h-5"></i> Python darslari</a>
       {% else %}
       <p class="opacity-90 font-semibold mt-1">Barcha darslar tugatildi — zo'r natija! 🏆 Endi bilimingizni PCEP testlarida sinab ko'ring.</p>
       <a href="{% url 'pcep:home' %}" class="btn-3d btn-white mt-4"><i data-lucide="code-xml" class="w-5 h-5"></i> PCEP tayyorgarlik</a>
@@ -29,8 +41,13 @@
     </div>
     <div class="hidden md:grid gap-2 text-sm font-bold flex-none">
       <span class="glass px-3 py-2 inline-flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4"></i> Jami ~{{ minutes }} daqiqa</span>
+      {% if course.key == "frontend" %}
+      <span class="glass px-3 py-2 inline-flex items-center gap-2"><i data-lucide="eye" class="w-4 h-4"></i> Natija darhol ko'rinadi</span>
+      <span class="glass px-3 py-2 inline-flex items-center gap-2"><i data-lucide="list-checks" class="w-4 h-4"></i> {{ tasks }} ta topshiriq</span>
+      {% else %}
       <span class="glass px-3 py-2 inline-flex items-center gap-2"><i data-lucide="square-terminal" class="w-4 h-4"></i> Kod brauzerda ishlaydi</span>
       <span class="glass px-3 py-2 inline-flex items-center gap-2"><i data-lucide="circle-help" class="w-4 h-4"></i> Har darsda test</span>
+      {% endif %}
     </div>
   </div>
 </section>
@@ -44,7 +61,7 @@
   </div>
   <div class="grid gap-3 md:grid-cols-2">
     {% for row in part.lessons %}{% with l=row.l p=row.p %}
-    <a href="{% url 'lessons:detail' l.slug %}" class="lesson-row">
+    <a href="{% url course.detail_url l.slug %}" class="lesson-row">
       <span class="lesson-num {% if p.completed_at %}done{% elif p %}started{% endif %}">{% if p.completed_at %}<i data-lucide="check" class="w-5 h-5"></i>{% else %}{{ l.number }}{% endif %}</span>
       <span class="flex-1 min-w-0">
         <span class="block font-extrabold leading-snug">{{ l.title }}</span>
@@ -62,5 +79,9 @@
 <div class="card empty"><span class="em">📚</span><h3>Darslar hali qo'shilmagan</h3></div>
 {% endfor %}
 
+{% if course.key == "frontend" %}
+<p class="text-xs muted font-semibold mt-2">Har bir mavzu bo'yicha batafsil ma'lumot: <a href="https://developer.mozilla.org/en-US/docs/Learn_web_development" target="_blank" rel="noopener" class="underline hover:text-brand">MDN Web Docs</a>, <a href="https://www.w3schools.com/html/" target="_blank" rel="noopener" class="underline hover:text-brand">w3schools.com/html</a> va <a href="https://www.w3schools.com/css/" target="_blank" rel="noopener" class="underline hover:text-brand">w3schools.com/css</a>.</p>
+{% else %}
 <p class="text-xs muted font-semibold mt-2">Mavzular tartibi <a href="https://python.sariq.dev/" target="_blank" rel="noopener" class="underline hover:text-brand">python.sariq.dev</a> «Dasturlash asoslari» kursiga mos keladi. Qo'shimcha o'qish uchun: <a href="https://www.w3schools.com/python/" target="_blank" rel="noopener" class="underline hover:text-brand">w3schools.com/python</a>.</p>
+{% endif %}
 {% endblock %}

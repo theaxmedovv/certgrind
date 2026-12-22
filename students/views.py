@@ -70,6 +70,7 @@ def home(request):
                  "done": pcep_mine.filter(finished_at__isnull=False).count(),
                  "pass_percent": pcep_services.PASS_PERCENT},
         "lessons": lessons_summary(student),
+        "frontend": lessons_summary(student, "frontend"),
     })
 
 

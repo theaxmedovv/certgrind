@@ -59,6 +59,25 @@
       </div>
     </a>
 
+    <!-- Frontend: HTML va CSS darslari (ikki ustun kengligida) -->
+    <a href="{% if frontend.next %}{% url 'lessons:frontend_detail' frontend.next.slug %}{% else %}{% url 'lessons:frontend_index' %}{% endif %}" class="feature md:col-span-2" style="--ic: 249 115 22">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+        <div class="flex items-start gap-4 flex-1 min-w-0">
+          <span class="icon-chip lg solid" style="--ic: 249 115 22"><i data-lucide="palette"></i></span>
+          <div class="min-w-0">
+            <h2>Frontend darslari</h2>
+            <p class="text-sm font-bold muted">HTML va CSS — {{ frontend.total }} ta dars: qoidalar, jonli misollar va har darsda 5 ta topshiriq</p>
+            <p class="text-sm font-semibold mt-2">{% if frontend.next %}{% if frontend.started %}Davom ettiramiz{% else %}Boshlaymiz{% endif %}: <b>{{ frontend.next.number }}-dars · {{ frontend.next.title }}</b>{% else %}Barcha darslar tugatildi — barakalla! 🏆{% endif %}</p>
+          </div>
+        </div>
+        <div class="sm:w-60 flex-none">
+          <div class="flex justify-between text-xs font-extrabold muted mb-1.5"><span>Jarayon</span><span class="num">{{ frontend.done }}/{{ frontend.total }}</span></div>
+          <div class="bar"><span style="width: {{ frontend.pct|floatformat:"0u" }}%; background: rgb(249 115 22)"></span></div>
+          <span class="mt-3 inline-flex items-center gap-1.5 font-extrabold text-orange-600 dark:text-orange-400">{% if frontend.started %}Davom ettirish{% else %}Boshlash{% endif %} <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+        </div>
+      </div>
+    </a>
+
     <!-- Guruh o'yini -->
     <div class="feature" style="--ic: var(--c-brand)">
       <div class="flex items-start gap-4">

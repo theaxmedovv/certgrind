@@ -1,19 +1,22 @@
 {% extends "teacher/base.html" %}
-{% block title %}Python darslari — o'quvchilar jarayoni — Bilimdon{% endblock %}
+{% block title %}{{ course.title }} — o'quvchilar jarayoni — Bilimdon{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <div class="eyebrow">O'quvchilar</div>
-    <h1>Python darslari</h1>
+    <h1>{{ course.title }}</h1>
     <p>O'quvchilar qaysi darslarni tugatgani va darsdagi testlarni qanday yechgani.</p>
   </div>
-  <a href="{% url 'lessons:index' %}" class="btn-3d btn-ghost"><i data-lucide="book-open" class="w-4 h-4"></i> Darslarni ko'rish</a>
+  <a href="{% url course.index_url %}" class="btn-3d btn-ghost"><i data-lucide="book-open" class="w-4 h-4"></i> Darslarni ko'rish</a>
 </div>
+<nav class="seg mb-5" aria-label="Kurslar">
+  {% for c in courses %}<a href="{% url c.panel_url %}" class="{% if c.key == course.key %}on{% endif %}"><span aria-hidden="true">{{ c.emoji }}</span> {{ c.short }}</a>{% endfor %}
+</nav>
 
 {% if classes %}
 <div class="flex flex-wrap items-center gap-2 mb-5" aria-label="Sinf bo'yicha saralash">
   <span class="text-sm font-semibold muted mr-1 inline-flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4"></i> Sinf:</span>
-  <a href="{% url 'lessons:panel' %}" class="chip {% if not sel_class %}on{% endif %}">Hammasi</a>
+  <a href="{% url course.panel_url %}" class="chip {% if not sel_class %}on{% endif %}">Hammasi</a>
   {% for c in classes %}<a href="?sinf={{ c.pk }}" class="chip {% if sel_class == c.pk|stringformat:'s' %}on{% endif %}">{{ c.name }}</a>{% endfor %}
 </div>
 {% endif %}
@@ -70,7 +73,7 @@
     <p class="text-xs muted font-semibold mb-4">{% if sel_class %}Sinfdagi {{ base }} nafar o'quvchidan nechtasi tugatgan{% else %}Darslarni boshlagan {{ base }} nafar o'quvchidan nechtasi tugatgan{% endif %}</p>
     <div class="space-y-3">
       {% for x in lesson_rows %}
-      <a href="{% url 'lessons:detail' x.l.slug %}" class="block group">
+      <a href="{% url course.detail_url x.l.slug %}" class="block group">
         <div class="flex justify-between gap-3 text-sm"><span class="font-semibold truncate group-hover:text-brand">{{ x.l.number }}. {{ x.l.title }}</span><span class="num font-bold flex-none">{{ x.n }}</span></div>
         <div class="bar mt-1 {% if x.pct >= 70 %}ok{% elif x.pct >= 30 %}sun{% endif %}"><span style="width: {{ x.pct|floatformat:"0u" }}%"></span></div>
       </a>

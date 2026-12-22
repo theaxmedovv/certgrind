@@ -1,6 +1,9 @@
-"""Python darslari matni.
+"""Darslar matni: Python kursi (``lessons/content``) va Frontend — HTML va CSS kursi (``lessons/frontend``).
 
-Har bir dars — ``lessons/content/NN-slug.md`` fayli: boshida «---» bilan o'ralgan sarlavha bloki, keyin Markdown::
+Ikkala kurs bitta tizimda ishlaydi (:class:`Course`): fayl formati, test savollari, yechimlar va sahifalar bir xil.
+Modul darajasidagi ``all_lessons()``, ``get()``, ``neighbors()``, ``grouped()``, ``parse_lesson()`` — Python kursi uchun.
+
+Har bir dars — ``<kurs papkasi>/NN-slug.md`` fayli: boshida «---» bilan o'ralgan sarlavha bloki, keyin Markdown::
 
     ---
     title: O'zgaruvchilar
@@ -19,6 +22,14 @@ Oddiy Markdown'dan tashqari maxsus kod bloklari:
 * ```` ```solution ```` — mashq yechimi (yashirin, «Yechimni ko'rish» bosilganda ochiladi); yechim Python
   bo'lmasa, tilini yozing: ```` ```solution text ```` yoki ```` ```solution md ````.
 
+Frontend kursida esa:
+
+* ```` ```html ```` — o'quvchi o'zgartira oladigan HTML (CSS ``<style>`` ichida), natijasi yonida darhol ko'rinadi
+  (sandbox ``iframe``, skriptlarsiz);
+* ```` ```htm ```` va ```` ```css ```` — faqat ko'rsatiladigan HTML va CSS (natija oynasisiz);
+* ```` ```solution html ```` — topshiriq yechimi, ochilganda natijasi bilan ko'rinadi;
+* topshiriqlar: ``### 1. Nomi · Oson`` — har darsda aniq 2 ta «Oson», 2 ta «O'rtacha», 1 ta «Qiyin» (shu tartibda).
+
 Eslatmalar: ``!!! tip "Sarlavha"`` (note, tip, info, warning, danger) — Markdown «admonition» kengaytmasi.
 """
 import html
@@ -31,9 +42,14 @@ import markdown
 from django.utils.safestring import mark_safe
 
 CONTENT_DIR = Path(__file__).resolve().parent / "content"
+FRONTEND_DIR = Path(__file__).resolve().parent / "frontend"
 FILE_RE = re.compile(r"^(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 BLOCK_RE = re.compile(r"^```(quiz|solution)(?:[ \t]+([\w+-]+))?[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 PLACEHOLDER = "LESSONBLOCK{}END"
+# Topshiriq sarlavhasi: «### 1. Nomi · Oson» (kod bloklari ichidagi qatorlar hisobga olinmaydi — ular «###» bilan boshlanmaydi)
+TASK_RE = re.compile(r"^###[ \t]+(.+?)[ \t]+·[ \t]+(Oson|O'rtacha|Qiyin)[ \t]*$", re.M)
+LEVELS = {"Oson": "oson", "O'rtacha": "ortacha", "Qiyin": "qiyin"}
+TASK_PLAN = ("oson", "oson", "ortacha", "ortacha", "qiyin")
 
 # Bo'limlar (python.sariq.dev «Dasturlash asoslari» kursi tartibida)
 PARTS = (
@@ -46,7 +62,18 @@ PARTS = (
     ("funksiyalar", "Funksiyalar", "📜"),
 )
 PART_INFO = {key: (title, emoji) for key, title, emoji in PARTS}
+# Frontend kursi bo'limlari: HTML -> CSS asoslari -> joylashuv -> moslashuvchan dizayn -> yakuniy loyiha
+FRONTEND_PARTS = (
+    ("html-asoslari", "HTML asoslari", "🧱"),
+    ("html-tuzilma", "Jadval, forma va semantika", "📋"),
+    ("css-asoslari", "CSS asoslari", "🎨"),
+    ("css-joylashuv", "Sahifa joylashuvi (layout)", "📐"),
+    ("css-zamonaviy", "Moslashuvchan dizayn va animatsiya", "✨"),
+    ("loyiha", "Yakuniy loyiha", "🚀"),
+)
 LETTERS = "ABCDEFGH"
+# Maxsus bloklardagi yozuvlar (PCEP darsliklarining inglizcha matni o'z yozuvlarini beradi)
+UZ_LABELS = {"quiz": "Mini test", "count": "{n} ta savol", "solution": "Yechimni ko'rish"}
 
 
 class LessonFormatError(ValueError):
@@ -64,6 +91,8 @@ class Lesson:
     body: str
     toc: tuple
     quiz_count: int
+    course: str = "python"
+    tasks: tuple = ()       # ((daraja, nomi), ...) — «### 1. Nomi · Oson» sarlavhali topshiriqlar
 
     @property
     def html(self):
@@ -71,11 +100,11 @@ class Lesson:
 
     @property
     def part_title(self):
-        return PART_INFO[self.part][0]
+        return COURSES[self.course].part_info[self.part][0]
 
     @property
     def part_emoji(self):
-        return PART_INFO[self.part][1]
+        return COURSES[self.course].part_info[self.part][1]
 
 
 # ----------------------------------------------------------------------------- Markdown
@@ -94,7 +123,7 @@ def inline(text):
     return out
 
 
-def _front_matter(text, name):
+def front_matter(text, name):
     if not text.startswith("---\n"):
         raise LessonFormatError(f"{name}: fayl «---» sarlavha bloki bilan boshlanishi kerak")
     head, sep, body = text[4:].partition("\n---\n")
@@ -146,12 +175,13 @@ def parse_quiz(src, where="quiz"):
     return questions
 
 
-def render_quiz(questions):
+def render_quiz(questions, labels=UZ_LABELS):
     items = []
     for n, q in enumerate(questions, 1):
         code = ""
         if q["code"]:
-            code = f'<pre class="quiz-code"><code class="language-py">{html.escape(chr(10).join(q["code"]))}</code></pre>'
+            lang = labels.get("code", "py")
+            code = f'<pre class="quiz-code"><code class="language-{lang}">{html.escape(chr(10).join(q["code"]))}</code></pre>'
         options = "".join(
             f'<button type="button" class="quiz-opt" data-ok="{int(ok)}"><span class="quiz-key">{LETTERS[i]}</span>'
             f'<span class="quiz-label">{inline(text)}</span></button>'
@@ -165,43 +195,33 @@ def render_quiz(questions):
     return (
         '<div class="quiz" data-quiz><div class="quiz-head">'
         '<span class="icon-chip sm ic-brand"><i data-lucide="circle-help"></i></span>'
-        f'<div class="min-w-0"><div class="quiz-title">Mini test</div><div class="quiz-score" data-quiz-score>{len(questions)} ta savol</div></div>'
+        f'<div class="min-w-0"><div class="quiz-title">{labels["quiz"]}</div>'
+        f'<div class="quiz-score" data-quiz-score>{labels["count"].format(n=len(questions))}</div></div>'
         f'</div><ol class="quiz-list">{"".join(items)}</ol></div>'
     )
 
 
-def render_solution(code, lang="python"):
+def render_solution(code, lang="python", labels=UZ_LABELS):
     return (
-        '<details class="solution"><summary><i data-lucide="lightbulb"></i> Yechimni ko\'rish</summary>'
+        f'<details class="solution"><summary><i data-lucide="lightbulb"></i> {labels["solution"]}</summary>'
         f'<pre><code class="language-{lang}">{html.escape(code.rstrip())}</code></pre></details>'
     )
 
 
 # ----------------------------------------------------------------------------- dars fayli
-def parse_lesson(path):
-    path = Path(path)
-    m = FILE_RE.match(path.name)
-    if not m:
-        raise LessonFormatError(f"{path.name}: fayl nomi «NN-slug.md» ko'rinishida bo'lishi kerak (masalan, 04-ozgaruvchilar.md)")
-    text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    meta, body = _front_matter(text, path.name)
-    for key in ("title", "part", "summary"):
-        if not meta.get(key):
-            raise LessonFormatError(f"{path.name}: sarlavha blokida «{key}» yo'q")
-    if meta["part"] not in PART_INFO:
-        raise LessonFormatError(f"{path.name}: noma'lum bo'lim «{meta['part']}» (mumkin: {', '.join(PART_INFO)})")
-
+def render_body(body, name, labels=UZ_LABELS):
+    """Dars matni (Markdown + maxsus bloklar) -> (html, mundarija, test savollari soni). PCEP darsliklari ham ishlatadi."""
     blocks, quiz_count = [], 0
 
     def stash(match):
         nonlocal quiz_count
         kind, lang, src = match.group(1), match.group(2), match.group(3)
         if kind == "quiz":
-            questions = parse_quiz(src, f"{path.name}, test")
+            questions = parse_quiz(src, f"{name}, test")
             quiz_count += len(questions)
-            blocks.append(render_quiz(questions))
+            blocks.append(render_quiz(questions, labels))
         else:
-            blocks.append(render_solution(src, lang or "python"))
+            blocks.append(render_solution(src, lang or "python", labels))
         return f"\n\n{PLACEHOLDER.format(len(blocks) - 1)}\n\n"
 
     body = BLOCK_RE.sub(stash, body)
@@ -210,60 +230,157 @@ def parse_lesson(path):
     for i, block in enumerate(blocks):
         mark = f"<p>{PLACEHOLDER.format(i)}</p>"
         if mark not in out:
-            raise LessonFormatError(f"{path.name}: maxsus blok joylashmadi (blok ro'yxat yoki boshqa blok ichida bo'lmasin)")
+            raise LessonFormatError(f"{name}: maxsus blok joylashmadi (blok ro'yxat yoki boshqa blok ichida bo'lmasin)")
         out = out.replace(mark, block)
     toc = tuple({"id": t["id"], "name": html.unescape(t["name"])} for t in md.toc_tokens)
-    try:
-        minutes = int(meta.get("minutes") or 10)
-    except ValueError:
-        raise LessonFormatError(f"{path.name}: «minutes» butun son bo'lishi kerak") from None
-    return Lesson(number=int(m.group(1)), slug=m.group(2), title=meta["title"], part=meta["part"],
-                  summary=meta["summary"], minutes=minutes, body=out, toc=toc, quiz_count=quiz_count)
+    return out, toc, quiz_count
 
 
-# ----------------------------------------------------------------------------- ro'yxat (fayl o'zgarsa qayta o'qiladi)
-_cache = {"sig": None, "lessons": (), "by_slug": {}}
-_lock = Lock()
+LONG_CODE = 24
+INLINE_CODE_RE = re.compile(r"(?<!<pre>)<code>([^<]+)</code>")
 
 
-def _signature():
-    return tuple(sorted((p.name, p.stat().st_mtime_ns) for p in CONTENT_DIR.glob("*.md")))
+def mark_long_code(out):
+    """Qator ichidagi `kod` bo'linmaydi (nowrap). LONG_CODE belgidan uzuniga «long» klassi beriladi — u telefonda
+    qatorga bo'linadi, aks holda `<img src="..." alt="...">` kabi parchalar sahifani yon tomonga chiqarib yuborardi."""
+    def mark(m):
+        return f'<code class="long">{m.group(1)}</code>' if len(html.unescape(m.group(1))) > LONG_CODE else m.group(0)
+    return INLINE_CODE_RE.sub(mark, out)
 
 
-def _load():
-    lessons = sorted((parse_lesson(p) for p in CONTENT_DIR.glob("*.md")), key=lambda x: x.number)
-    numbers = [x.number for x in lessons]
-    if numbers != list(range(1, len(lessons) + 1)):
-        raise LessonFormatError(f"Dars raqamlari 1 dan ketma-ket bo'lishi kerak: {numbers}")
-    slugs = [x.slug for x in lessons]
-    if len(set(slugs)) != len(slugs):
-        raise LessonFormatError("Darslar nomi (slug) takrorlanmasligi kerak")
-    return tuple(lessons)
+def graded_tasks(body, name):
+    """«### 1. Nomi · Oson» sarlavhalarini daraja belgisiga aylantiradi -> (yangi matn, ((daraja, nomi), ...))."""
+    tasks = []
+
+    def badge(m):
+        title, word = m.group(1), m.group(2)
+        tasks.append((LEVELS[word], re.sub(r"^\d+\.\s*", "", title)))
+        return f'### {title} <span class="task-level {LEVELS[word]}">{word}</span>'
+
+    body = TASK_RE.sub(badge, body)
+    if tuple(level for level, _ in tasks) != TASK_PLAN:
+        found = ", ".join(level for level, _ in tasks) or "yo'q"
+        raise LessonFormatError(f"{name}: topshiriqlar 2 ta «Oson», 2 ta «O'rtacha» va 1 ta «Qiyin» bo'lishi kerak "
+                                f"(shu tartibda), hozir: {found}")
+    return body, tuple(tasks)
 
 
-def all_lessons():
-    sig = _signature()
-    if _cache["sig"] != sig:
-        with _lock:
-            if _cache["sig"] != sig:
-                lessons = _load()
-                _cache.update(sig=sig, lessons=lessons, by_slug={x.slug: x for x in lessons})
-    return _cache["lessons"]
+class Course:
+    """Darslar kursi: fayllar papkasi, bo'limlari va sahifa manzillari (``lessons:<prefiks><sahifa>``).
+
+    Fayllar o'zgarsa darslar qayta o'qiladi (keshi fayllar nomi va o'zgarish vaqtiga bog'langan).
+    """
+
+    def __init__(self, key, content_dir, parts, *, title, short, emoji, url_prefix="", code_lang="py", graded=False):
+        self.key, self.content_dir, self.parts = key, Path(content_dir), parts
+        self.title, self.short, self.emoji = title, short, emoji     # «Python darslari», «Python», «🐍»
+        self.part_info = {k: (t, e) for k, t, e in parts}
+        self.url_prefix = url_prefix
+        self.labels = {**UZ_LABELS, "code": code_lang}
+        self.graded = graded            # har darsda 2 oson, 2 o'rtacha, 1 qiyin topshiriq shart
+        self._cache = {"sig": None, "lessons": (), "by_slug": {}}
+        self._lock = Lock()
+
+    def __repr__(self):
+        return f"<Course {self.key}>"
+
+    # ---- sahifa manzillari nomi (shablonlarda: {% url course.detail_url slug %})
+    def url(self, page):
+        return f"lessons:{self.url_prefix}{page}"
+
+    @property
+    def index_url(self):
+        return self.url("index")
+
+    @property
+    def detail_url(self):
+        return self.url("detail")
+
+    @property
+    def complete_url(self):
+        return self.url("complete")
+
+    @property
+    def panel_url(self):
+        return self.url("panel")
+
+    # ---- dars fayli
+    def parse_lesson(self, path):
+        path = Path(path)
+        m = FILE_RE.match(path.name)
+        if not m:
+            raise LessonFormatError(f"{path.name}: fayl nomi «NN-slug.md» ko'rinishida bo'lishi kerak (masalan, 04-ozgaruvchilar.md)")
+        text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+        meta, body = front_matter(text, path.name)
+        for key in ("title", "part", "summary"):
+            if not meta.get(key):
+                raise LessonFormatError(f"{path.name}: sarlavha blokida «{key}» yo'q")
+        if meta["part"] not in self.part_info:
+            raise LessonFormatError(f"{path.name}: noma'lum bo'lim «{meta['part']}» (mumkin: {', '.join(self.part_info)})")
+
+        tasks = ()
+        if self.graded:
+            body, tasks = graded_tasks(body, path.name)
+        out, toc, quiz_count = render_body(body, path.name, self.labels)
+        out = mark_long_code(out)
+        try:
+            minutes = int(meta.get("minutes") or 10)
+        except ValueError:
+            raise LessonFormatError(f"{path.name}: «minutes» butun son bo'lishi kerak") from None
+        return Lesson(number=int(m.group(1)), slug=m.group(2), title=meta["title"], part=meta["part"],
+                      summary=meta["summary"], minutes=minutes, body=out, toc=toc, quiz_count=quiz_count,
+                      course=self.key, tasks=tasks)
+
+    # ---- ro'yxat
+    def files(self):
+        return list(self.content_dir.glob("*.md"))
+
+    def _signature(self):
+        return tuple(sorted((p.name, p.stat().st_mtime_ns) for p in self.files()))
+
+    def _load(self):
+        lessons = sorted((self.parse_lesson(p) for p in self.files()), key=lambda x: x.number)
+        numbers = [x.number for x in lessons]
+        if numbers != list(range(1, len(lessons) + 1)):
+            raise LessonFormatError(f"Dars raqamlari 1 dan ketma-ket bo'lishi kerak: {numbers}")
+        slugs = [x.slug for x in lessons]
+        if len(set(slugs)) != len(slugs):
+            raise LessonFormatError("Darslar nomi (slug) takrorlanmasligi kerak")
+        return tuple(lessons)
+
+    def all_lessons(self):
+        sig = self._signature()
+        if self._cache["sig"] != sig:
+            with self._lock:
+                if self._cache["sig"] != sig:
+                    lessons = self._load()
+                    self._cache.update(sig=sig, lessons=lessons, by_slug={x.slug: x for x in lessons})
+        return self._cache["lessons"]
+
+    def get(self, slug):
+        self.all_lessons()
+        return self._cache["by_slug"].get(slug)
+
+    def neighbors(self, lesson):
+        lessons = self.all_lessons()
+        i = lessons.index(lesson)
+        return (lessons[i - 1] if i > 0 else None), (lessons[i + 1] if i + 1 < len(lessons) else None)
+
+    def grouped(self, lessons=None):
+        """[(kalit, nomi, emoji, [darslar]), ...] — bo'limlar tartibida, bo'sh bo'limlarsiz."""
+        lessons = self.all_lessons() if lessons is None else lessons
+        return [(key, title, emoji, [x for x in lessons if x.part == key]) for key, title, emoji in self.parts
+                if any(x.part == key for x in lessons)]
 
 
-def get(slug):
-    all_lessons()
-    return _cache["by_slug"].get(slug)
+PYTHON = Course("python", CONTENT_DIR, PARTS, title="Python darslari", short="Python", emoji="🐍")
+FRONTEND = Course("frontend", FRONTEND_DIR, FRONTEND_PARTS, title="Frontend darslari", short="HTML va CSS", emoji="🌐",
+                  url_prefix="frontend_", code_lang="htm", graded=True)
+COURSES = {c.key: c for c in (PYTHON, FRONTEND)}
 
-
-def neighbors(lesson):
-    lessons = all_lessons()
-    i = lessons.index(lesson)
-    return (lessons[i - 1] if i > 0 else None), (lessons[i + 1] if i + 1 < len(lessons) else None)
-
-
-def grouped(lessons=None):
-    """[(kalit, nomi, emoji, [darslar]), ...] — PARTS tartibida, bo'sh bo'limlarsiz."""
-    lessons = all_lessons() if lessons is None else lessons
-    return [(key, title, emoji, [x for x in lessons if x.part == key]) for key, title, emoji in PARTS
-            if any(x.part == key for x in lessons)]
+# Python kursi — avvalgidek modul darajasida (PCEP darsliklari va testlar shularni ishlatadi)
+parse_lesson = PYTHON.parse_lesson
+all_lessons = PYTHON.all_lessons
+get = PYTHON.get
+neighbors = PYTHON.neighbors
+grouped = PYTHON.grouped

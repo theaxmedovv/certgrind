@@ -1,5 +1,6 @@
-/* Darslar sahifasi: tahrirlanadigan kod kartalari (Python brauzerda, Pyodide + Web Worker orqali),
-   «O'zingizni tekshiring» savollari, mundarija va o'qish chizig'i. */
+/* Darslar sahifasi: tahrirlanadigan kod kartalari (Python brauzerda, Pyodide + Web Worker orqali;
+   Frontend darslarida HTML/CSS natijasi yonida — sandbox iframe'da, skriptlarsiz), «O'zingizni tekshiring»
+   savollari, mundarija va o'qish chizig'i. */
 (function () {
   const WORKER_URL = '/static/js/py-worker.js?v=2';
   const RUN_LIMIT_MS = 10000;   // bajarilish vaqti chegarasi (Python yuklanish vaqti hisobga kirmaydi)
@@ -22,7 +23,15 @@
 
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-  const highlight = (src) => (window.hljs ? hljs.highlight(src, { language: 'python', ignoreIllegals: true }).value : esc(src));
+  // Til: python/py — Python; html/htm — HTML (ichidagi <style> ham), faqat CSS bo'lsa — CSS; css — CSS
+  const HL_LANG = { python: 'python', py: 'python', html: 'xml', htm: 'xml', css: 'css' };
+  const LANG_NAMES = { python: 'Python', py: 'Python', html: 'HTML', htm: 'HTML', css: 'CSS' };
+  const highlight = (src, lang) => {
+    if (!window.hljs) return esc(src);
+    let language = HL_LANG[lang] || 'python';
+    if (language === 'xml' && src.trim() && !/^\s*</.test(src)) language = 'css';
+    return hljs.highlight(src, { language, ignoreIllegals: true }).value;
+  };
   const lineNums = (src) => src.split('\n').map((_, i) => i + 1).join('\n');
   const button = (icon, label, cls) => {
     const b = el('button', 'code-btn ' + (cls || ''), `<i data-lucide="${icon}"></i><span>${label}</span>`);
@@ -122,10 +131,10 @@
   }
 
   // =============================================================== kod kartasi
-  function buildCard(pre, code, runnable) {
+  function buildCard(pre, code, runnable, lang = 'python') {
     const src = code.textContent.replace(/\n$/, '');
     const card = el('div', 'code-card');
-    const bar = el('div', 'code-bar', `<span class="lang"><i data-lucide="${runnable ? 'square-terminal' : 'file-code-2'}"></i>Python</span>`);
+    const bar = el('div', 'code-bar', `<span class="lang"><i data-lucide="${runnable ? 'square-terminal' : 'file-code-2'}"></i>${LANG_NAMES[lang] || 'Python'}</span>`);
     const edit = el('div', 'code-edit' + (runnable ? '' : ' readonly'));
     const nums = el('div', 'nums');
     const area = el('div', 'area');
@@ -136,7 +145,7 @@
     edit.append(nums, area);
     card.append(bar, edit);
     const paint = (text) => {
-      shownCode.innerHTML = highlight(text) + (text.endsWith('\n') ? ' ' : '');
+      shownCode.innerHTML = highlight(text, lang) + (text.endsWith('\n') ? ' ' : '');
       nums.textContent = lineNums(text);
     };
     paint(src);
@@ -214,28 +223,171 @@
     return cardApi;
   }
 
-  // Tab -> 4 probel, Enter -> chekinishni saqlash (":" dan keyin +4), Ctrl/Cmd+Enter -> ishga tushirish, Esc -> Tab bilan chiqish
-  function onKey(e, ta, runNow) {
+  // =============================================================== HTML/CSS: jonli natija (Frontend darslari)
+  // Natija sandbox iframe'da: skriptlar o'chiq; allow-same-origin — sahifa iframe balandligini o'lchashi va havolalar
+  // hamda formalarni ushlab qolishi uchun (skriptsiz bu xavfsiz); allow-forms — required kabi tekshiruvlar ishlashi uchun.
+  const PREVIEW = { min: 64, max: 460, phone: 375, delay: 350 };
+  const SANDBOX = 'allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox';
+  const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
+  const lazy = 'IntersectionObserver' in window
+    ? new IntersectionObserver((items) => items.forEach((x) => { if (x.isIntersecting) { lazy.unobserve(x.target); x.target._show(); } }), { rootMargin: '300px' })
+    : null;
+
+  function buildLiveCard(pre, code) {
+    const src = code.textContent.replace(/\n$/, '');
+    const card = el('div', 'code-card web-card');
+    const bar = el('div', 'code-bar', '<span class="lang"><i data-lucide="code-xml"></i>HTML</span>');
+    const edit = el('div', 'code-edit');
+    const nums = el('div', 'nums');
+    const area = el('div', 'area');
+    const shown = el('pre');
+    const shownCode = el('code');
+    shown.appendChild(shownCode);
+    const ta = el('textarea');
+    ta.value = src;
+    ta.spellcheck = false;
+    ['autocapitalize', 'autocomplete', 'autocorrect'].forEach((a) => ta.setAttribute(a, 'off'));
+    ta.setAttribute('aria-label', "HTML va CSS kodi — o'zgartiring, natija pastda darhol yangilanadi");
+    area.append(shown, ta);
+    edit.append(nums, area);
+
+    const copyBtn = button('copy', 'Nusxa', 'hide-sm');
+    copyBtn.title = 'Kodni nusxalash';
+    copyBtn.onclick = async () => {
+      try { await navigator.clipboard.writeText(ta.value); setLabel(copyBtn, 'check', 'Nusxalandi'); }
+      catch (_) { setLabel(copyBtn, 'x', 'Bo\'lmadi'); }
+      setTimeout(() => setLabel(copyBtn, 'copy', 'Nusxa'), 1500);
+    };
+    const resetBtn = button('rotate-ccw', 'Asli');
+    resetBtn.title = 'Kodni asl holiga qaytarish';
+    resetBtn.hidden = true;
+    bar.append(copyBtn, resetBtn);
+
+    // natija oynasi: brauzer oynasiga o'xshash ramka, kenglikni almashtirish (to'liq / telefon)
+    const view = el('div', 'web-view');
+    const head = el('div', 'web-head', '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ttl">Natija</span>');
+    const sizes = el('div', 'web-sizes');
+    const sizeBtn = (icon, label, phone) => {
+      const b = el('button', phone ? '' : 'on', `<i data-lucide="${icon}"></i><span>${label}</span>`);
+      b.type = 'button';
+      b.title = phone ? `Telefon ekrani (${PREVIEW.phone}px)` : "To'liq kenglik";
+      b.onclick = () => { sizes.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); frameWrap.classList.toggle('phone', phone); fit(); };
+      return b;
+    };
+    sizes.append(sizeBtn('monitor', "To'liq", false), sizeBtn('smartphone', 'Telefon', true));
+    head.appendChild(sizes);
+    const frameWrap = el('div', 'web-frame-wrap');
+    const frame = el('iframe', 'web-frame');
+    frame.setAttribute('sandbox', SANDBOX);
+    frame.setAttribute('title', 'Kod natijasi');
+    frame.style.height = PREVIEW.min + 'px';
+    frameWrap.appendChild(frame);
+    const note = el('div', 'web-note');
+    note.hidden = true;
+    view.append(head, frameWrap, note);
+    card.append(bar, edit, view);
+
+    function fit() {
+      const doc = frame.contentDocument;
+      if (!doc || !doc.documentElement) return;
+      frame.style.height = PREVIEW.min + 'px';
+      const h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+      frame.style.height = Math.min(PREVIEW.max, Math.max(PREVIEW.min, h)) + 'px';
+    }
+    function wire() {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      // «#bo'lim» havolalari natija ichida aylantiradi, boshqa havolalar yangi oynada ochiladi (dars sahifasi o'rniga)
+      doc.addEventListener('click', (e) => {
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (!a) return;
+        e.preventDefault();
+        const href = a.getAttribute('href');
+        if (href.startsWith('#')) {
+          const target = href.length > 1 ? doc.getElementById(decodeURIComponent(href.slice(1))) : doc.documentElement;
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (/^https?:/i.test(href)) {
+          window.open(a.href, '_blank', 'noopener');
+        } else if (/^(mailto|tel):/i.test(href)) {
+          showNote(`${/^mailto:/i.test(href) ? '✉️ Pochta' : '📞 Qo\'ng\'iroq'} havolasi: ${href} — telefonda yoki kompyuterda tegishli dastur ochiladi.`);
+        } else {
+          showNote(`🔗 Havola bosildi: ${href} — o'z kompyuteringizda bu fayl ochiladi.`);
+        }
+      });
+      // forma yuborilmaydi: o'rniga qanday ma'lumot ketishi ko'rsatiladi
+      doc.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const pairs = [...new FormData(form, e.submitter || undefined).entries()]
+          .map(([k, v]) => `${k} = ${v instanceof File ? (v.name || "(fayl tanlanmagan)") : v || '(bo\'sh)'}`);
+        const method = (form.getAttribute('method') || 'get').toUpperCase();
+        showNote(`📨 Forma yuborildi (${method}${form.getAttribute('action') ? ' → ' + form.getAttribute('action') : ''}):\n` +
+                 (pairs.length ? pairs.join('\n') : "(name atributi bor maydon yo'q — hech narsa yuborilmadi)"));
+      });
+      if (window.ResizeObserver && doc.body) new ResizeObserver(() => fit()).observe(doc.body);
+      fit();
+    }
+    function showNote(text) { note.textContent = text; note.hidden = false; }
+    frame.addEventListener('load', wire);
+
+    let timer = null, shownOnce = false;
+    const render = () => { note.hidden = true; frame.srcdoc = ta.value; };
+    const paint = () => {
+      shownCode.innerHTML = highlight(ta.value, 'html') + (ta.value.endsWith('\n') ? ' ' : '');
+      nums.textContent = lineNums(ta.value);
+      resetBtn.hidden = ta.value === src;
+    };
+    paint();
+    ta.addEventListener('input', () => {
+      paint();
+      ta.scrollTop = 0; ta.scrollLeft = 0;
+      clearTimeout(timer);
+      if (shownOnce) timer = setTimeout(render, PREVIEW.delay);
+    });
+    ta.addEventListener('keydown', (e) => onKey(e, ta, () => { clearTimeout(timer); render(); }, 'web'));
+    resetBtn.onclick = () => { ta.value = src; paint(); render(); };
+    frame._fit = fit;
+    card._show = () => { if (!shownOnce) { shownOnce = true; render(); } };
+    pre.replaceWith(card);
+    if (lazy) lazy.observe(card); else card._show();
+    return null;
+  }
+
+  // Yopiq «Yechimni ko'rish» ochilganda ichidagi natija balandligi qayta o'lchanadi
+  document.addEventListener('toggle', (e) => {
+    if (e.target.open) e.target.querySelectorAll('iframe.web-frame').forEach((f) => f._fit && f._fit());
+  }, true);
+  addEventListener('resize', () => document.querySelectorAll('iframe.web-frame').forEach((f) => f._fit && f._fit()));
+
+  // Tab -> 4 probel (HTML/CSS: 2), Enter -> chekinishni saqlash (Python: ":" dan keyin +4; HTML/CSS: ochiluvchi teg
+  // yoki «{» dan keyin +2), Ctrl/Cmd+Enter -> ishga tushirish, Esc -> Tab bilan chiqish
+  function onKey(e, ta, runNow, mode) {
+    const web = mode === 'web';
+    const unit = web ? '  ' : '    ';
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runNow(); return; }
     if (e.key === 'Escape') { ta.dataset.escaped = '1'; return; }
     const insert = (text) => {
       if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
       ta.dispatchEvent(new Event('input'));
     };
-    if (e.key === 'Tab' && !e.shiftKey && !ta.dataset.escaped) { e.preventDefault(); insert('    '); return; }
+    if (e.key === 'Tab' && !e.shiftKey && !ta.dataset.escaped) { e.preventDefault(); insert(unit); return; }
     delete ta.dataset.escaped;
     if (e.key === 'Enter' && !e.shiftKey) {
       const before = ta.value.slice(0, ta.selectionStart);
       const line = before.slice(before.lastIndexOf('\n') + 1);
       let indent = (line.match(/^[ ]*/) || [''])[0];
-      if (/:\s*$/.test(line)) indent += '    ';
+      if (web) {
+        const open = line.match(/<([a-z][\w-]*)(?:\s[^<>]*)?>\s*$/i);
+        if (/\{\s*$/.test(line) || (open && !VOID.test(open[1]) && !new RegExp(`</${open[1]}>`, 'i').test(line))) indent += unit;
+      } else if (/:\s*$/.test(line)) indent += unit;
       e.preventDefault();
       insert('\n' + indent);
     }
   }
 
   function staticHighlight(pre, code) {
-    if (window.hljs && code) code.innerHTML = highlight(code.textContent.replace(/\n$/, ''));
+    const lang = ((code.className || '').match(/language-([\w-]+)/) || [])[1];
+    if (window.hljs && code) code.innerHTML = highlight(code.textContent.replace(/\n$/, ''), lang);
   }
 
   function enhanceCode(root) {
@@ -247,6 +399,8 @@
       if (lang === 'output') { pre.classList.add('out-block'); last = null; return; }
       if (lang === 'stdin') { if (last) last.setStdin(code.textContent.replace(/\n$/, '')); pre.remove(); return; }
       if (lang === 'python' || lang === 'py') { last = buildCard(pre, code, lang === 'python'); return; }
+      if (lang === 'html') { last = buildLiveCard(pre, code); return; }
+      if (lang === 'htm' || lang === 'css') { last = buildCard(pre, code, false, lang); return; }
       pre.classList.add('plain-block');
       last = null;
     });
@@ -256,6 +410,7 @@
   function initQuiz(quiz) {
     const questions = [...quiz.querySelectorAll('.quiz-q')];
     const score = quiz.querySelector('[data-quiz-score]');
+    const en = quiz.closest('[lang="en"]') !== null;          // PCEP darsligining inglizcha matni
     quiz.addEventListener('click', (e) => {
       const opt = e.target.closest('.quiz-opt');
       if (!opt || opt.disabled) return;
@@ -266,14 +421,19 @@
       q.querySelectorAll('.quiz-opt').forEach((b) => { b.disabled = true; if (b.dataset.ok === '1') b.classList.add('is-right'); });
       if (!ok) opt.classList.add('is-wrong');
       const why = q.querySelector('.quiz-why');
-      why.insertAdjacentHTML('afterbegin', `<span class="verdict ${ok ? 'ok' : 'no'}">${ok ? "To'g'ri! 🎉" : "Afsuski, xato. To'g'ri javob yashil rangda."}</span>`);
+      const verdict = en ? (ok ? 'Correct! 🎉' : 'Not quite. The correct answer is shown in green.')
+                         : (ok ? "To'g'ri! 🎉" : "Afsuski, xato. To'g'ri javob yashil rangda.");
+      why.insertAdjacentHTML('afterbegin', `<span class="verdict ${ok ? 'ok' : 'no'}">${verdict}</span>`);
       why.hidden = false;
       if (window.Sfx) { Sfx.unlock(); Sfx.play(ok ? 'correct' : 'wrong'); }
       const done = questions.filter((x) => x.dataset.done).length;
       const right = questions.filter((x) => x.dataset.done === 'right').length;
-      score.textContent = done < questions.length
-        ? `${done}/${questions.length} ta javob · ${right} tasi to'g'ri`
-        : `Natija: ${right}/${questions.length} to'g'ri${right === questions.length ? ' — a\'lo! 🏆' : ''}`;
+      const best = right === questions.length;
+      score.textContent = en
+        ? (done < questions.length ? `${done}/${questions.length} answered · ${right} correct`
+                                   : `Score: ${right}/${questions.length}${best ? ' — excellent! 🏆' : ''}`)
+        : (done < questions.length ? `${done}/${questions.length} ta javob · ${right} tasi to'g'ri`
+                                   : `Natija: ${right}/${questions.length} to'g'ri${best ? ' — a\'lo! 🏆' : ''}`);
       if (done === questions.length) {
         score.classList.toggle('all-right', right === questions.length);
         if (right === questions.length && window.FX) FX.confetti(false);

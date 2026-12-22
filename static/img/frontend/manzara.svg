@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300">
+  <title>Tog'lar va quyosh</title>
+  <defs>
+    <linearGradient id="osmon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7DD3FC"/>
+      <stop offset="1" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="300" fill="url(#osmon)"/>
+  <circle cx="370" cy="80" r="38" fill="#FDE047"/>
+  <polygon points="0,240 120,110 230,240" fill="#6366F1"/>
+  <polygon points="150,240 290,80 430,240" fill="#4F46E5"/>
+  <polygon points="262,112 290,80 318,112 300,106 290,118 278,106" fill="#FFFFFF"/>
+  <polygon points="330,240 420,150 480,200 480,240" fill="#818CF8"/>
+  <rect y="230" width="480" height="70" fill="#22C55E"/>
+  <ellipse cx="90" cy="262" rx="60" ry="10" fill="#16A34A"/>
+  <ellipse cx="360" cy="275" rx="80" ry="12" fill="#16A34A"/>
+</svg>

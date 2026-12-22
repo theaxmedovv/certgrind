@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <title>Olma</title>
+  <rect width="200" height="200" fill="#FFF1F2"/>
+  <path d="M100 62 C70 40 30 60 36 110 C42 160 78 178 100 166 C122 178 158 160 164 110 C170 60 130 40 100 62 Z" fill="#EF4444"/>
+  <path d="M100 64 C100 50 104 38 112 30" stroke="#78350F" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M106 48 C120 30 146 32 150 40 C136 54 116 56 106 48 Z" fill="#22C55E"/>
+  <ellipse cx="68" cy="98" rx="10" ry="18" fill="#FFFFFF" opacity=".35"/>
+</svg>

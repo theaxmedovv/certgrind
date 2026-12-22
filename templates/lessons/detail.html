@@ -1,9 +1,9 @@
 {% extends base_template|default:"student/base.html" %}
-{% block title %}{{ lesson.number }}. {{ lesson.title }} — Python darslari — Bilimdon{% endblock %}
+{% block title %}{{ lesson.number }}. {{ lesson.title }} — {{ course.title }} — Bilimdon{% endblock %}
 {% block content %}
 <div class="read-progress" aria-hidden="true"></div>
 <nav class="flex items-center gap-2 text-sm font-bold muted mb-4 min-w-0" aria-label="Sahifa yo'li">
-  <a href="{% url 'lessons:index' %}" class="inline-flex items-center gap-1.5 hover:text-brand flex-none"><i data-lucide="arrow-left" class="w-4 h-4"></i> Darslar</a>
+  <a href="{% url course.index_url %}" class="inline-flex items-center gap-1.5 hover:text-brand flex-none"><i data-lucide="arrow-left" class="w-4 h-4"></i> {{ course.title }}</a>
   <span aria-hidden="true">·</span><span class="truncate">{{ lesson.part_emoji }} {{ lesson.part_title }}</span>
 </nav>
 
@@ -18,7 +18,12 @@
         <div class="flex flex-wrap gap-2 mt-4">
           <span class="pill pill-gray"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ~{{ lesson.minutes }} daqiqa</span>
           {% if lesson.quiz_count %}<span class="pill pill-brand"><i data-lucide="circle-help" class="w-3.5 h-3.5"></i> {{ lesson.quiz_count }} ta savol</span>{% endif %}
+          {% if course.key == "frontend" %}
+          {% if lesson.tasks %}<span class="pill pill-sun"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i> {{ lesson.tasks|length }} ta topshiriq</span>{% endif %}
+          <span class="pill pill-gray"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Natija darhol ko'rinadi</span>
+          {% else %}
           <span class="pill pill-gray"><i data-lucide="square-terminal" class="w-3.5 h-3.5"></i> Kodni ishga tushirish mumkin</span>
+          {% endif %}
           {% if progress.completed_at %}<span class="pill pill-ok"><i data-lucide="check" class="w-3.5 h-3.5"></i> Tugatilgan</span>{% endif %}
         </div>
       </div>
@@ -32,10 +37,10 @@
       <div class="flex flex-col sm:flex-row sm:items-center gap-4">
         <span class="icon-chip lg ic-sky"><i data-lucide="eye"></i></span>
         <p class="flex-1 text-sm font-semibold muted">Siz darsni o'qituvchi sifatida ko'ryapsiz. O'quvchilar shu joyda «Tugatdim» tugmasini bosadi — natijalari «O'quvchilar jarayoni» sahifasida.</p>
-        <a href="{% url 'lessons:panel' %}" class="btn-3d btn-ghost sm"><i data-lucide="users" class="w-4 h-4"></i> O'quvchilar jarayoni</a>
+        <a href="{% url course.panel_url %}" class="btn-3d btn-ghost sm"><i data-lucide="users" class="w-4 h-4"></i> O'quvchilar jarayoni</a>
       </div>
       {% else %}
-      <form method="post" action="{% url 'lessons:complete' lesson.slug %}" data-complete-form class="flex flex-col sm:flex-row sm:items-center gap-4">
+      <form method="post" action="{% url course.complete_url lesson.slug %}" data-complete-form class="flex flex-col sm:flex-row sm:items-center gap-4">
         {% csrf_token %}<input type="hidden" name="quiz_correct" value="0">
         <span class="icon-chip lg {% if progress.completed_at %}solid ic-ok{% else %}ic-brand{% endif %}"><i data-lucide="{% if progress.completed_at %}trophy{% else %}flag{% endif %}"></i></span>
         <div class="flex-1 min-w-0">
@@ -51,13 +56,13 @@
 
     <nav class="grid sm:grid-cols-2 gap-3 mt-4" aria-label="Darslar bo'ylab">
       {% if prev %}
-      <a href="{% url 'lessons:detail' prev.slug %}" class="lesson-row">
+      <a href="{% url course.detail_url prev.slug %}" class="lesson-row">
         <i data-lucide="arrow-left" class="w-5 h-5 muted flex-none"></i>
         <span class="min-w-0"><span class="block text-xs font-bold muted">Oldingi dars</span><span class="block font-extrabold truncate">{{ prev.number }}. {{ prev.title }}</span></span>
       </a>
       {% else %}<span class="hidden sm:block"></span>{% endif %}
       {% if next %}
-      <a href="{% url 'lessons:detail' next.slug %}" class="lesson-row justify-end text-right">
+      <a href="{% url course.detail_url next.slug %}" class="lesson-row justify-end text-right">
         <span class="min-w-0"><span class="block text-xs font-bold muted">Keyingi dars</span><span class="block font-extrabold truncate">{{ next.number }}. {{ next.title }}</span></span>
         <i data-lucide="arrow-right" class="w-5 h-5 muted flex-none"></i>
       </a>
@@ -77,7 +82,7 @@
       <div class="text-xs font-extrabold uppercase tracking-wider muted mb-2 px-1">{{ lesson.part_emoji }} {{ lesson.part_title }}</div>
       <div class="space-y-0.5">
         {% for x in part_lessons %}
-        <a href="{% url 'lessons:detail' x.l.slug %}" class="flex items-center gap-2 p-1.5 rounded-xl text-sm font-semibold {% if x.l.slug == lesson.slug %}bg-brand/10 text-brand{% else %}hover:bg-soft{% endif %}">
+        <a href="{% url course.detail_url x.l.slug %}" class="flex items-center gap-2 p-1.5 rounded-xl text-sm font-semibold {% if x.l.slug == lesson.slug %}bg-brand/10 text-brand{% else %}hover:bg-soft{% endif %}">
           <span class="lesson-num sm {% if x.done %}done{% endif %}">{% if x.done %}✓{% else %}{{ x.l.number }}{% endif %}</span><span class="truncate">{{ x.l.title }}</span>
         </a>
         {% endfor %}
@@ -89,5 +94,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-<script src="/static/js/lessons.js?v=5"></script>
+<script src="/static/js/lessons.js?v=7"></script>
 {% endblock %}

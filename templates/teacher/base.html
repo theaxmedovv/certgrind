@@ -31,7 +31,8 @@
       {% url 'question_list' as u %}{% include "teacher/_navlink.html" with href=u icon="library" label="Savollar bazasi" pat="question_list question_create question_edit question_import" %}
       {% url 'subject_list' as u %}{% include "teacher/_navlink.html" with href=u icon="folder-tree" label="Fanlar va mavzular" pat="subject_list" %}
       {% url 'set_list' as u %}{% include "teacher/_navlink.html" with href=u icon="layers" label="To'plamlar" pat="set_list set_generate set_detail" %}
-      {% url 'lessons:panel' as u %}{% include "teacher/_navlink.html" with href=u icon="book-open" label="Python darslari" pat="lessons:*" %}
+      {% url 'lessons:panel' as u %}{% include "teacher/_navlink.html" with href=u icon="book-open" label="Python darslari" pat="lessons:index lessons:detail lessons:panel" %}
+      {% url 'lessons:frontend_panel' as u %}{% include "teacher/_navlink.html" with href=u icon="palette" label="Frontend darslari" pat="lessons:frontend*" %}
 
       <div class="t-section" x-show="!collapsed || mobile">O'quvchilar</div><div class="hidden lg:block mx-2 my-3 border-t border-line" x-show="collapsed && !mobile"></div>
       {% url 'student_list' as u %}{% include "teacher/_navlink.html" with href=u icon="users" label="O'quvchilar" pat="student_list student_detail class_analysis" badge=panel_pending %}

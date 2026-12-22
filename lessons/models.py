@@ -2,10 +2,16 @@ from django.db import models
 
 
 class LessonProgress(models.Model):
-    """O'quvchining bitta darsdagi holati. Darslar matni fayllarda (lessons/content), shu sabab dars slug bilan saqlanadi."""
+    """O'quvchining bitta darsdagi holati. Darslar matni fayllarda (lessons/content, lessons/frontend), shu sabab
+    dars kurs va slug bilan saqlanadi."""
+
+    class Course(models.TextChoices):
+        PYTHON = "python", "Python"
+        FRONTEND = "frontend", "Frontend (HTML va CSS)"
 
     student = models.ForeignKey("students.Student", on_delete=models.CASCADE, related_name="lesson_progress",
                                 verbose_name="O'quvchi")
+    course = models.CharField("Kurs", max_length=20, choices=Course.choices, default=Course.PYTHON)
     lesson = models.SlugField("Dars", max_length=80)
     opened_at = models.DateTimeField("Birinchi ochilgan", auto_now_add=True)
     seen_at = models.DateTimeField("Oxirgi marta ko'rilgan", auto_now=True)
@@ -16,7 +22,7 @@ class LessonProgress(models.Model):
     class Meta:
         verbose_name = "Dars jarayoni"
         verbose_name_plural = "Darslar jarayoni"
-        constraints = [models.UniqueConstraint(fields=["student", "lesson"], name="uniq_lesson_progress")]
+        constraints = [models.UniqueConstraint(fields=["student", "course", "lesson"], name="uniq_lesson_progress")]
 
     def __str__(self):
         return f"{self.student} · {self.lesson}"
