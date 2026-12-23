@@ -18,7 +18,7 @@
         <div class="flex flex-wrap gap-2 mt-4">
           <span class="pill pill-gray"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ~{{ lesson.minutes }} daqiqa</span>
           {% if lesson.quiz_count %}<span class="pill pill-brand"><i data-lucide="circle-help" class="w-3.5 h-3.5"></i> {{ lesson.quiz_count }} ta savol</span>{% endif %}
-          {% if course.key == "frontend" %}
+          {% if course.graded %}
           {% if lesson.tasks %}<span class="pill pill-sun"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i> {{ lesson.tasks|length }} ta topshiriq</span>{% endif %}
           <span class="pill pill-gray"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Natija darhol ko'rinadi</span>
           {% else %}
@@ -30,6 +30,11 @@
     </header>
 
     <div class="lesson-body">{{ lesson.html }}</div>
+
+    {% if lesson.source_links %}
+    <p class="text-xs muted font-semibold mt-8">Bu darsdagi mavzular W3Schools'da (inglizcha):
+      {% for name, url in lesson.source_links %}<a href="{{ url }}" target="_blank" rel="noopener" class="underline hover:text-brand">{{ name }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    {% endif %}
 
     <!-- ============ yakun ============ -->
     <section class="card p-5 sm:p-6 mt-10 {% if progress.completed_at %}border-ok/50{% endif %}">

@@ -6,11 +6,16 @@
   {% if mode == 'rooms' %}<a href="{% url 'room_create' %}" class="btn-3d btn-brand"><i data-lucide="plus" class="w-5 h-5"></i> Yangi xona</a>{% endif %}
   {% if mode == 'stats' %}<a href="{% url 'sets_stats' %}" class="btn-3d btn-ghost">To'plamlar bo'yicha qiyinlik</a>{% endif %}
 </div>
+{% if class_tabs %}
+<nav class="seg mb-5" aria-label="Sinf bo'yicha saralash">
+  {% for t in class_tabs %}<a href="{{ t.url }}" class="{% if t.on %}on{% endif %}"{% if t.on %} aria-current="page"{% endif %}{% if t.title %} title="{{ t.title }}"{% endif %}>{{ t.label }} <span class="cnt num">{{ t.n }}</span></a>{% endfor %}
+</nav>
+{% endif %}
 <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
   {% for r in rooms %}
   <div class="card p-5 space-y-2 hover:-translate-y-0.5 transition">
     <div class="flex justify-between items-start gap-2">
-      <h2 class="font-extrabold text-lg">{{ r.name }}{% if r.school_class %} <span class="chip align-middle">{{ r.school_class.name }} sinf</span>{% endif %}</h2>
+      <h2 class="font-extrabold text-lg">{{ r.name }}{% if r.school_class and r.school_class.name not in r.name %} <span class="chip align-middle">{{ r.school_class.name }} sinf</span>{% endif %}</h2>
       <span class="chip {% if r.status == 'finished' %}!bg-line !text-muted{% elif r.status == 'waiting' %}!bg-sun/30 !text-sun-dark{% else %}!bg-ok/20 !text-ok-dark{% endif %}">{{ r.get_status_display }}</span>
     </div>
     <div class="font-kid font-extrabold text-3xl tracking-widest text-brand num">{{ r.code }}</div>

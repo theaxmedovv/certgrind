@@ -16,7 +16,7 @@ from questions.models import Question, QuestionSet, SchoolClass, Subject, Topic
 
 from .forms import RoomForm
 from .models import Room
-from .services import create_room_from_set, create_room_with_questions
+from .services import create_room_from_set, create_room_with_questions, room_name
 
 
 def _room(request, pk):
@@ -107,19 +107,53 @@ def _pcep_summary():
     }
 
 
+# ?sinf=sinfsiz — sinfga bog'lanmagan («Hamma uchun» ochilgan) xonalar
+NO_CLASS = "sinfsiz"
+
+
+def _class_tabs(request, rooms):
+    """Sinf tanlagichi: «Hammasi», xonasi bor sinflar va (bo'lsa) «Sinfsiz» — har biri xonalar soni bilan.
+
+    ?sinf= faqat shu ro'yxatdagi kalitlardan biri bo'lsa qabul qilinadi; noma'lum, boshqa o'qituvchiga
+    tegishli yoki bo'shab qolgan sinf berilsa «Hammasi» ko'rsatiladi (xato bermaydi).
+    """
+    counts = dict(rooms.order_by().values_list("school_class").annotate(n=Count("id")))
+    tabs = [{"key": "", "label": "Hammasi", "n": sum(counts.values()), "url": request.path}]
+    for c in SchoolClass.objects.filter(pk__in=[k for k in counts if k is not None]):
+        tabs.append({"key": str(c.pk), "label": c.name, "n": counts[c.pk], "url": f"?sinf={c.pk}", "class_id": c.pk})
+    if None in counts:
+        tabs.append({"key": NO_CLASS, "label": "Sinfsiz", "n": counts[None], "url": f"?sinf={NO_CLASS}", "class_id": None,
+                     "title": "Sinfga bog'lanmagan (hamma uchun ochilgan) xonalar"})
+    sel = request.GET.get("sinf", "")
+    active = next((t for t in tabs if t["key"] == sel), tabs[0])
+    active["on"] = True
+    return tabs, active
+
+
 @login_required
 def room_list(request, mode="rooms"):
-    """mode: rooms | results | stats — xonalar ro'yxati."""
-    qs = Room.objects.filter(teacher=request.user).select_related("school_class").annotate(
-        n_students=Count("participants", distinct=True)
-    )
+    """mode: rooms | results | stats — xonalar ro'yxati, sinf bo'yicha saralanadi (?sinf=<id> | sinfsiz)."""
+    base = Room.objects.filter(teacher=request.user)
     if mode in ("results", "stats"):
-        qs = qs.filter(status=Room.Status.FINISHED)
+        base = base.filter(status=Room.Status.FINISHED)
+    tabs, active = _class_tabs(request, base)
+    qs = base
+    if active["key"]:
+        qs = qs.filter(school_class_id=active["class_id"])
+    # GROUP BY'li so'rovda Meta.ordering qo'llanmaydi — tartib aniq beriladi (yangisi tepada)
+    qs = qs.select_related("school_class").annotate(n_students=Count("participants", distinct=True)).order_by("-created_at", "-pk")
     titles = {"rooms": "Xonalar", "results": "Natijalar", "stats": "Statistika"}
     return render(
         request,
         "teacher/room_list.html",
-        {"rooms": qs, "mode": mode, "title": titles[mode]},
+        {
+            "rooms": qs,
+            "mode": mode,
+            "title": titles[mode],
+            # tanlagich kamida ikki guruh (sinflar va/yoki «Sinfsiz») bo'lsagina ma'noli
+            "class_tabs": tabs if len(tabs) > 2 else [],
+            "active_tab": active,
+        },
     )
 
 
@@ -137,6 +171,7 @@ def room_create(request):
         else:
             data = {k: v for k, v in form.cleaned_data.items() if k not in ("grade_5", "grade_4", "grade_3")}
             data["grade_thresholds"] = form.thresholds()
+            data["name"] = room_name(qset, data.get("school_class"))
             room = create_room_from_set(request.user, data, qset)
             return redirect("room_ready", pk=room.pk)
     subjects = list(Subject.objects.filter(teacher=request.user))

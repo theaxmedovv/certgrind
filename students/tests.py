@@ -233,7 +233,7 @@ def test_student_cannot_create_rooms(client, world):
     for name in ("room_create", "room_list"):
         r = client.get(reverse(name))
         assert r.status_code == 302 and "/accounts/login/" in r["Location"]
-    assert client.post(reverse("room_create"), {"name": "X", "password": "1"}).status_code == 302
+    assert client.post(reverse("room_create"), {"school_class": "all", "password": "1"}).status_code == 302
     from rooms.models import Room
     assert not Room.objects.exists()
 
@@ -752,12 +752,36 @@ def test_room_form_offers_class_choice_and_saves_it(client, world):
     client.login(username="t", password="x")
     page = client.get(reverse("room_create")).content.decode()
     assert "Qaysi sinf uchun" in page and "7-A sinf" in page and "Hamma uchun" in page
+    assert 'name="name"' not in page and "Xona nomi" not in page              # xona nomi so'ralmaydi
     qset = QuestionSet.objects.create(teacher=world["teacher"], name="To'plam", subject=world["subject"])
     for i, q in enumerate(Question.objects.filter(topic=world["topics"][0])[:3]):
         QuestionSetItem.objects.create(question_set=qset, question=q, order=i)
-    base = {"name": "Nazorat", "password": "1234", "duration_minutes": 10, "interval_seconds": 3, "question_set": qset.pk,
+    base = {"password": "1234", "duration_minutes": 10, "interval_seconds": 3, "question_set": qset.pk,
             "steal_min_percent": 5, "steal_max_percent": 20, "freeze_min_seconds": 5, "freeze_max_seconds": 15,
             "grade_5": 86, "grade_4": 71, "grade_3": 56}
+    # sinf tanlanmasa xona yaratilmaydi
+    r = client.post(reverse("room_create"), {**base, "school_class": ""})
+    assert r.status_code == 200 and "Sinfni tanlang" in r.content.decode() and not Room.objects.exists()
+    assert client.post(reverse("room_create"), base).status_code == 200 and not Room.objects.exists()
     assert client.post(reverse("room_create"), {**base, "school_class": world["cls"].pk}).status_code == 302
-    assert client.post(reverse("room_create"), {**base, "school_class": ""}).status_code == 302
-    assert [r.school_class for r in Room.objects.order_by("id")] == [world["cls"], None]
+    assert client.post(reverse("room_create"), {**base, "school_class": "all"}).status_code == 302
+    rooms = list(Room.objects.order_by("id"))
+    assert [r.school_class for r in rooms] == [world["cls"], None]
+    # nom avtomatik: sinf va to'plamdan
+    assert [r.name for r in rooms] == ["7-A sinf — To'plam", "To'plam"]
+
+
+def test_class_room_qr_page_asks_only_password(client, world):
+    cls, other_cls = world["cls"], SchoolClass.objects.create(name="8-B")
+    qs = list(Question.objects.filter(topic=world["topics"][0])[:3])
+    room = create_room_with_questions(world["teacher"], dict(name="7-A sinf — Sikllar", password="1234", duration_minutes=10,
+                                                             interval_seconds=3, school_class=cls), qs)
+    open_room = create_room_with_questions(world["teacher"], dict(name="Ochiq", password="1234", duration_minutes=10,
+                                                                  interval_seconds=3), qs)
+    login(client, make_student(cls))
+    page = client.get(reverse("join", args=[room.code])).content.decode()
+    assert 'type="password"' in page and 'class="otp"' not in page and "7-A sinf — Sikllar" in page
+    assert 'class="otp"' in client.get(reverse("join", args=[open_room.code])).content.decode()
+    login(client, make_student(other_cls, "Vali"))
+    page = client.get(reverse("join", args=[room.code])).content.decode()
+    assert "7-A sinf uchun" in page and 'type="password"' not in page

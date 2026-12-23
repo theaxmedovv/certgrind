@@ -49,6 +49,7 @@ def home(request):
         .select_related("room")
         .first()
     )
+    from lessons.content import WEB_COURSES
     from lessons.views import summary_for as lessons_summary
     from pcep import services as pcep_services
     from pcep.models import PcepAttempt
@@ -70,7 +71,8 @@ def home(request):
                  "done": pcep_mine.filter(finished_at__isnull=False).count(),
                  "pass_percent": pcep_services.PASS_PERCENT},
         "lessons": lessons_summary(student),
-        "frontend": lessons_summary(student, "frontend"),
+        # HTML va CSS kurslari: (kurs, holat) — bosh sahifada ikki karta
+        "web_courses": [(c, lessons_summary(student, c.key)) for c in WEB_COURSES],
     })
 
 

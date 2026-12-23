@@ -135,3 +135,20 @@ class PcepAttemptAnswer(models.Model):
 
     class Meta:
         ordering = ["order"]
+
+
+class PcepLessonOpen(models.Model):
+    """O'quvchilarga ochilgan PCEP darsligi. Darslik matni fayllarda (pcep/darsliklar), shu sabab slug bilan saqlanadi:
+    qator bor — darslik ochiq, yo'q — yopiq (o'quvchi uni ko'rmaydi). Qaysilarini ochishni o'qituvchi tanlaydi."""
+
+    lesson = models.SlugField("Darslik", max_length=80, unique=True)
+    opened_at = models.DateTimeField("Ochilgan vaqti", auto_now_add=True)
+    opened_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="+", verbose_name="Kim ochgan")
+
+    class Meta:
+        verbose_name = "Ochiq PCEP darsligi"
+        verbose_name_plural = "Ochiq PCEP darsliklari"
+
+    def __str__(self):
+        return self.lesson

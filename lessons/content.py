@@ -1,6 +1,6 @@
-"""Darslar matni: Python kursi (``lessons/content``) va Frontend — HTML va CSS kursi (``lessons/frontend``).
+"""Darslar matni: Python (``lessons/content``), HTML (``lessons/html``) va CSS (``lessons/css``) kurslari.
 
-Ikkala kurs bitta tizimda ishlaydi (:class:`Course`): fayl formati, test savollari, yechimlar va sahifalar bir xil.
+Uchala kurs bitta tizimda ishlaydi (:class:`Course`): fayl formati, test savollari, yechimlar va sahifalar bir xil.
 Modul darajasidagi ``all_lessons()``, ``get()``, ``neighbors()``, ``grouped()``, ``parse_lesson()`` — Python kursi uchun.
 
 Har bir dars — ``<kurs papkasi>/NN-slug.md`` fayli: boshida «---» bilan o'ralgan sarlavha bloki, keyin Markdown::
@@ -22,7 +22,7 @@ Oddiy Markdown'dan tashqari maxsus kod bloklari:
 * ```` ```solution ```` — mashq yechimi (yashirin, «Yechimni ko'rish» bosilganda ochiladi); yechim Python
   bo'lmasa, tilini yozing: ```` ```solution text ```` yoki ```` ```solution md ````.
 
-Frontend kursida esa:
+HTML va CSS kurslarida esa:
 
 * ```` ```html ```` — o'quvchi o'zgartira oladigan HTML (CSS ``<style>`` ichida), natijasi yonida darhol ko'rinadi
   (sandbox ``iframe``, skriptlarsiz);
@@ -42,7 +42,8 @@ import markdown
 from django.utils.safestring import mark_safe
 
 CONTENT_DIR = Path(__file__).resolve().parent / "content"
-FRONTEND_DIR = Path(__file__).resolve().parent / "frontend"
+HTML_DIR = Path(__file__).resolve().parent / "html"
+CSS_DIR = Path(__file__).resolve().parent / "css"
 FILE_RE = re.compile(r"^(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 BLOCK_RE = re.compile(r"^```(quiz|solution)(?:[ \t]+([\w+-]+))?[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 PLACEHOLDER = "LESSONBLOCK{}END"
@@ -62,14 +63,24 @@ PARTS = (
     ("funksiyalar", "Funksiyalar", "📜"),
 )
 PART_INFO = {key: (title, emoji) for key, title, emoji in PARTS}
-# Frontend kursi bo'limlari: HTML -> CSS asoslari -> joylashuv -> moslashuvchan dizayn -> yakuniy loyiha
-FRONTEND_PARTS = (
-    ("html-asoslari", "HTML asoslari", "🧱"),
-    ("html-tuzilma", "Jadval, forma va semantika", "📋"),
-    ("css-asoslari", "CSS asoslari", "🎨"),
-    ("css-joylashuv", "Sahifa joylashuvi (layout)", "📐"),
-    ("css-zamonaviy", "Moslashuvchan dizayn va animatsiya", "✨"),
-    ("loyiha", "Yakuniy loyiha", "🚀"),
+# HTML va CSS kurslari bo'limlari (mavzular tartibi w3schools.com/html va w3schools.com/css darsliklariga mos)
+HTML_PARTS = (
+    ("asoslar", "HTML asoslari", "🧱"),
+    ("kontent", "Havola, rasm, jadval va ro'yxat", "🖼️"),
+    ("tuzilma", "Sahifa tuzilishi", "📐"),
+    ("sifat", "Yozish qoidalari va belgilar", "📏"),
+    ("formalar", "Formalar", "📝"),
+    ("media", "Media, grafika va qulaylik", "🎬"),
+)
+CSS_PARTS = (
+    ("asoslar", "CSS asoslari", "🎨"),
+    ("matn", "Matn, havola, ro'yxat va jadval", "✍️"),
+    ("joylashuv", "Joylashuv", "📐"),
+    ("komponentlar", "Selektorlar va komponentlar", "🧩"),
+    ("qiymatlar", "Qiymatlar va qoidalar", "⚖️"),
+    ("advanced", "CSS Advanced", "✨"),
+    ("flex-grid", "Flexbox va Grid", "🧱"),
+    ("responsive", "Moslashuvchan dizayn", "📱"),
 )
 LETTERS = "ABCDEFGH"
 # Maxsus bloklardagi yozuvlar (PCEP darsliklarining inglizcha matni o'z yozuvlarini beradi)
@@ -93,6 +104,7 @@ class Lesson:
     quiz_count: int
     course: str = "python"
     tasks: tuple = ()       # ((daraja, nomi), ...) — «### 1. Nomi · Oson» sarlavhali topshiriqlar
+    sources: tuple = ()     # darsda o'tilgan W3Schools sahifalari (sarlavha blokidagi «w3s: html_intro html_basic»)
 
     @property
     def html(self):
@@ -105,6 +117,12 @@ class Lesson:
     @property
     def part_emoji(self):
         return COURSES[self.course].part_info[self.part][1]
+
+    @property
+    def source_links(self):
+        """[(nomi, manzil), ...]: «html_table_borders» -> («table borders», «https://www.w3schools.com/html/html_table_borders.asp»)."""
+        base = COURSES[self.course].source_base
+        return [(re.sub(r"^(html5?|css3?)_", "", page).replace("_", " "), f"{base}{page}.asp") for page in self.sources]
 
 
 # ----------------------------------------------------------------------------- Markdown
@@ -271,9 +289,15 @@ class Course:
     Fayllar o'zgarsa darslar qayta o'qiladi (keshi fayllar nomi va o'zgarish vaqtiga bog'langan).
     """
 
-    def __init__(self, key, content_dir, parts, *, title, short, emoji, url_prefix="", code_lang="py", graded=False):
+    def __init__(self, key, content_dir, parts, *, title, short, emoji, url_prefix="", code_lang="py", graded=False,
+                 eyebrow="", intro="", icon="book-open", color="var(--c-brand)", refs=(), source_base=""):
         self.key, self.content_dir, self.parts = key, Path(content_dir), parts
         self.title, self.short, self.emoji = title, short, emoji     # «Python darslari», «Python», «🐍»
+        # sahifa matnlari: kurs xaritasidagi kichik sarlavha, kirish gapi (HTML), bosh sahifa kartasi rangi va belgisi
+        self.eyebrow, self.intro, self.icon, self.color = eyebrow, mark_safe(intro), icon, color
+        self.refs = tuple(refs)         # ((nomi, manzil), ...) — qo'shimcha o'qish uchun
+        self.next_course = None         # hamma darslar tugagach tavsiya qilinadigan kurs
+        self.source_base = source_base  # darslarning «w3s» sahifalari shu manzilda (W3Schools)
         self.part_info = {k: (t, e) for k, t, e in parts}
         self.url_prefix = url_prefix
         self.labels = {**UZ_LABELS, "code": code_lang}
@@ -329,7 +353,7 @@ class Course:
             raise LessonFormatError(f"{path.name}: «minutes» butun son bo'lishi kerak") from None
         return Lesson(number=int(m.group(1)), slug=m.group(2), title=meta["title"], part=meta["part"],
                       summary=meta["summary"], minutes=minutes, body=out, toc=toc, quiz_count=quiz_count,
-                      course=self.key, tasks=tasks)
+                      course=self.key, tasks=tasks, sources=tuple(meta.get("w3s", "").split()))
 
     # ---- ro'yxat
     def files(self):
@@ -374,9 +398,25 @@ class Course:
 
 
 PYTHON = Course("python", CONTENT_DIR, PARTS, title="Python darslari", short="Python", emoji="🐍")
-FRONTEND = Course("frontend", FRONTEND_DIR, FRONTEND_PARTS, title="Frontend darslari", short="HTML va CSS", emoji="🌐",
-                  url_prefix="frontend_", code_lang="htm", graded=True)
-COURSES = {c.key: c for c in (PYTHON, FRONTEND)}
+HTML = Course(
+    "html", HTML_DIR, HTML_PARTS, title="HTML darslari", short="HTML", emoji="🧱", url_prefix="html_", code_lang="htm",
+    graded=True, eyebrow="HTML · sahifa tuzilishi", icon="file-code", color="249 115 22",
+    intro="birinchi <code class=\"icode\">&lt;h1&gt;</code> dan formalar, media va semantik teglargacha. Har bir darsda "
+          "qoidalar, misollar, kichik test va 5 ta topshiriq bor — kodni shu yerda o'zgartirasiz, natija darhol ko'rinadi.",
+    refs=(("w3schools.com/html", "https://www.w3schools.com/html/"),
+          ("MDN: HTML", "https://developer.mozilla.org/en-US/docs/Web/HTML")),
+    source_base="https://www.w3schools.com/html/")
+CSS = Course(
+    "css", CSS_DIR, CSS_PARTS, title="CSS darslari", short="CSS", emoji="🎨", url_prefix="css_", code_lang="htm",
+    graded=True, eyebrow="CSS · sahifa ko'rinishi", icon="palette", color="59 130 246",
+    intro="ranglar va shriftlardan Flexbox, Grid, animatsiya va moslashuvchan dizayngacha. Har bir darsda qoidalar, "
+          "misollar, kichik test va 5 ta topshiriq bor — kodni shu yerda o'zgartirasiz, natija darhol ko'rinadi.",
+    refs=(("w3schools.com/css", "https://www.w3schools.com/css/"),
+          ("MDN: CSS", "https://developer.mozilla.org/en-US/docs/Web/CSS")),
+    source_base="https://www.w3schools.com/css/")
+HTML.next_course = CSS
+COURSES = {c.key: c for c in (PYTHON, HTML, CSS)}
+WEB_COURSES = (HTML, CSS)
 
 # Python kursi — avvalgidek modul darajasida (PCEP darsliklari va testlar shularni ishlatadi)
 parse_lesson = PYTHON.parse_lesson

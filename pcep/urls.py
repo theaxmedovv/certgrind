@@ -7,7 +7,7 @@ Hammasi bitta `pcep:` nomlar fazosida, shuning uchun `{% url 'pcep:...' %}` havo
 """
 from django.urls import path, re_path
 
-from . import manage_views, views
+from . import lesson_views, manage_views, views
 
 app_name = "pcep"
 urlpatterns = [
@@ -21,6 +21,8 @@ urlpatterns = [
     path("pcep/attempt/<int:attempt_id>/review/", views.review, name="review"),
     path("pcep/attempt/<int:attempt_id>/retry/", views.retry_mistakes, name="retry"),
     path("pcep/stats/", views.stats, name="stats"),
+    path("pcep/darsliklar/", lesson_views.lesson_list, name="lessons"),
+    path("pcep/darsliklar/<slug:slug>/", lesson_views.lesson_detail, name="lesson"),
     # ------------------------------------------------ o'qituvchi paneli
     path("panel/pcep/", manage_views.overview, name="panel"),
     path("panel/pcep/savollar/", manage_views.question_list, name="manage"),
@@ -36,6 +38,8 @@ urlpatterns = [
     path("panel/pcep/savollar/import/xatolar/<str:token>/", manage_views.import_errors_download, name="manage_import_errors"),
     path("panel/pcep/savollar/shablon/", manage_views.template_download, name="manage_template"),
     path("panel/pcep/savollar/eksport/", manage_views.export_download, name="manage_export"),
+    path("panel/pcep/darsliklar/", lesson_views.manage, name="manage_lessons"),
+    path("panel/pcep/darsliklar/holat/", lesson_views.manage_set, name="manage_lessons_set"),
     path("panel/pcep/modullar/", manage_views.modules_page, name="manage_modules"),
     path("panel/pcep/modullar/<int:pk>/nomi/", manage_views.module_rename, name="manage_module_rename"),
     path("panel/pcep/modullar/<int:pk>/ochirish/", manage_views.module_delete, name="manage_module_delete"),

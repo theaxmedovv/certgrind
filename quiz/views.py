@@ -17,8 +17,13 @@ def join_page(request, code):
     student = current_student(request)
     if student is None:
         return redirect(f"/hisob/kirish/?next=/kirish/{code}/")
-    room = Room.objects.filter(code=code).first()
-    return render(request, "student/join.html", {"code": code, "room": room, "student": student})
+    room = Room.objects.filter(code=code).select_related("school_class").first()
+    # sinf xonasi: o'z sinfi o'quvchisidan faqat parol so'raladi, boshqa sinfga kirish yopiq
+    class_room = room is not None and room.school_class_id is not None
+    wrong_class = class_room and room.school_class_id != student.school_class_id
+    return render(request, "student/join.html", {
+        "code": code, "room": room, "student": student, "class_room": class_room, "wrong_class": wrong_class,
+    })
 
 
 def _client_ip(request):

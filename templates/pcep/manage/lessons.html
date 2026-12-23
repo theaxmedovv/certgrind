@@ -1,0 +1,59 @@
+{% extends "teacher/base.html" %}
+{% block title %}PCEP darsliklari — Bilimdon{% endblock %}
+{% block content %}
+<div class="page-head !mb-3">
+  <div>
+    <div class="eyebrow">PCEP sertifikati</div>
+    <h1>Darsliklar</h1>
+    <p>O'quvchilar faqat siz ochgan darsliklarni ko'radi. Istalganini, istalgan tartibda oching: bittasini, butun modulni yoki hammasini. Yopsangiz, o'quvchilar ro'yxatidan darhol yo'qoladi.</p>
+  </div>
+</div>
+{% include "pcep/manage/_tabs.html" %}
+
+<div class="card p-4 mb-5 flex flex-wrap items-center gap-3">
+  <span class="icon-chip {% if open_n %}ic-ok{% else %}ic-sun{% endif %}"><i data-lucide="book-open-text"></i></span>
+  <div class="flex-1 min-w-[12rem]">
+    <div class="font-extrabold text-lg"><span class="num">{{ open_n }}</span> / <span class="num">{{ total }}</span> ta darslik ochiq</div>
+    <div class="text-sm muted font-semibold">Har bir darslik o'zbekcha va inglizcha; o'quvchi tilni o'zi tanlaydi.</div>
+  </div>
+  <a href="{% url 'pcep:lessons' %}" class="btn-3d btn-ghost sm"><i data-lucide="eye" class="w-4 h-4"></i> O'quvchi ko'rinishi</a>
+  <form method="post" action="{% url 'pcep:manage_lessons_set' %}">{% csrf_token %}<input type="hidden" name="hammasi" value="1"><input type="hidden" name="holat" value="och">
+    <button class="btn-3d btn-ok sm" {% if open_n == total %}disabled{% endif %}><i data-lucide="lock-open" class="w-4 h-4"></i> Hammasini ochish</button></form>
+  <form method="post" action="{% url 'pcep:manage_lessons_set' %}">{% csrf_token %}<input type="hidden" name="hammasi" value="1"><input type="hidden" name="holat" value="yop">
+    <button class="btn-3d btn-ghost sm" {% if not open_n %}disabled{% endif %}><i data-lucide="lock" class="w-4 h-4"></i> Hammasini yopish</button></form>
+</div>
+
+<div class="space-y-5">
+  {% for g in groups %}
+  <section class="card p-4 sm:p-5" id="guruh-{{ g.key }}">
+    <div class="flex flex-wrap items-center gap-3 mb-3">
+      <div class="flex-1 min-w-[12rem]">
+        <h2 class="font-extrabold text-lg">{{ g.title }} <span class="muted font-bold text-sm">· {{ g.subtitle }}</span></h2>
+        <div class="text-xs muted font-bold">{{ g.open_n }} / {{ g.items|length }} ochiq</div>
+      </div>
+      <form method="post" action="{% url 'pcep:manage_lessons_set' %}">{% csrf_token %}<input type="hidden" name="guruh" value="{{ g.key }}"><input type="hidden" name="holat" value="och">
+        <button class="btn-3d btn-ghost sm" {% if g.open_n == g.items|length %}disabled{% endif %}><i data-lucide="lock-open" class="w-4 h-4"></i> {% if g.key == "kirish" %}Ochish{% else %}Modulni ochish{% endif %}</button></form>
+      <form method="post" action="{% url 'pcep:manage_lessons_set' %}">{% csrf_token %}<input type="hidden" name="guruh" value="{{ g.key }}"><input type="hidden" name="holat" value="yop">
+        <button class="btn-3d btn-ghost sm" {% if not g.open_n %}disabled{% endif %}><i data-lucide="lock" class="w-4 h-4"></i> {% if g.key == "kirish" %}Yopish{% else %}Modulni yopish{% endif %}</button></form>
+    </div>
+    <div class="divide-y divide-line">
+      {% for x in g.items %}
+      <div class="py-2.5 flex flex-wrap items-center gap-3">
+        <span class="lesson-num sm {% if x.row %}done{% endif %}">{{ x.l.number }}</span>
+        <div class="flex-1 min-w-[12rem]">
+          <div class="font-extrabold leading-snug">{{ x.l.uz.title }}</div>
+          <div class="text-xs muted font-semibold">{% if x.l.section != "kirish" %}{{ x.l.section }} · {% endif %}{{ x.l.en.title }} · {{ x.l.minutes }} daq · {{ x.l.uz.quiz_count }} ta savol</div>
+        </div>
+        {% if x.row %}<span class="pill pill-ok" title="{{ x.row.opened_at|date:'d.m.Y H:i' }}{% if x.row.opened_by %} · {{ x.row.opened_by.get_username }}{% endif %}">Ochiq · {{ x.row.opened_at|date:"d.m" }}</span>{% else %}<span class="pill pill-gray">Yopiq</span>{% endif %}
+        <a href="{% url 'pcep:lesson' x.l.slug %}" class="btn-3d btn-ghost sm"><i data-lucide="eye" class="w-4 h-4"></i> Ko'rish</a>
+        <form method="post" action="{% url 'pcep:manage_lessons_set' %}">{% csrf_token %}<input type="hidden" name="darslik" value="{{ x.l.slug }}">
+          {% if x.row %}<input type="hidden" name="holat" value="yop"><button class="btn-3d btn-ghost sm w-28"><i data-lucide="lock" class="w-4 h-4"></i> Yopish</button>
+          {% else %}<input type="hidden" name="holat" value="och"><button class="btn-3d btn-ok sm w-28"><i data-lucide="lock-open" class="w-4 h-4"></i> Ochish</button>{% endif %}
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends base_template|default:"student/base.html" %}
+{% block title %}PCEP darsliklari — Bilimdon{% endblock %}
+{% block content %}
+<nav class="flex items-center gap-2 text-sm font-bold muted mb-4" aria-label="Sahifa yo'li">
+  <a href="{% url 'pcep:home' %}" class="inline-flex items-center gap-1.5 hover:text-brand"><i data-lucide="arrow-left" class="w-4 h-4"></i> PCEP tayyorgarlik</a>
+</nav>
+
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Python Institute · PCEP-30-02</div>
+    <h1 class="{% if not as_teacher %}font-kid{% endif %}">PCEP darsliklari</h1>
+    <p class="font-semibold max-w-2xl">Har bir darslik bitta imtihon mavzusi haqida: u nima, imtihonda qanday savol keladi va u qanday yechiladi. Misollarni shu yerning o'zida ishga tushirib ko'rasiz. Matn o'zbekcha va inglizcha.</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <div class="seg" role="group" aria-label="Til">{% for x in langs %}<a href="{{ x.url }}" class="{% if x.active %}on{% endif %}" {% if x.active %}aria-current="true"{% endif %}>{{ x.name }}</a>{% endfor %}</div>
+    {% if as_teacher %}<a href="{% url 'pcep:manage_lessons' %}" class="btn-3d btn-ghost sm"><i data-lucide="lock-open" class="w-4 h-4"></i> Ochish / yopish</a>{% endif %}
+  </div>
+</div>
+
+{% if as_teacher %}
+<div class="card p-4 mb-6 flex flex-wrap items-center gap-3 border-sky-300/60">
+  <span class="icon-chip sm ic-sky"><i data-lucide="info"></i></span>
+  <p class="flex-1 min-w-[14rem] text-sm font-semibold">Siz barcha {{ total }} ta darslikni ko'ryapsiz. O'quvchilar faqat siz ochganlarini ko'radi — hozir <b>{{ open_n }}</b> tasi ochiq.</p>
+  <a href="{% url 'pcep:manage_lessons' %}" class="btn-3d btn-ghost sm">Darsliklarni ochish</a>
+</div>
+{% endif %}
+
+{% for g in groups %}
+<section class="mb-8">
+  <div class="flex flex-wrap items-baseline gap-x-2 mb-3">
+    <h2 class="section-title">{% if g.key == "kirish" %}<i data-lucide="flag" class="w-5 h-5 text-brand"></i>{% else %}<i data-lucide="blocks" class="w-5 h-5 text-brand"></i>{% endif %} {{ g.title }}</h2>
+    <span class="text-sm muted font-bold">{{ g.subtitle }}</span>
+  </div>
+  <div class="grid gap-3 md:grid-cols-2">
+    {% for r in g.rows %}
+    <a href="{% url 'pcep:lesson' r.l.slug %}" class="lesson-row">
+      <span class="lesson-num">{{ r.l.number }}</span>
+      <span class="flex-1 min-w-0">
+        <span class="block font-extrabold leading-snug">{{ r.t.title }}</span>
+        <span class="block text-sm muted font-semibold truncate">{{ r.t.summary }}</span>
+      </span>
+      <span class="flex flex-col items-end gap-1 text-xs font-bold muted flex-none">
+        <span class="inline-flex items-center gap-1 whitespace-nowrap"><i data-lucide="clock" class="w-3.5 h-3.5"></i>{{ r.l.minutes }} daq</span>
+        {% if as_teacher %}{% if r.open %}<span class="pill pill-ok">Ochiq</span>{% else %}<span class="pill pill-gray">Yopiq</span>{% endif %}{% elif r.l.section != "kirish" %}<span class="pill pill-brand">{{ r.l.section }}</span>{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% empty %}
+<div class="card empty">
+  <span class="em">📘</span>
+  <h3>Hozircha ochiq darslik yo'q</h3>
+  <p>Ustozingiz darslikni ochganda u shu yerda paydo bo'ladi. Hozircha PCEP testlarida mashq qilishingiz mumkin.</p>
+  <a href="{% url 'pcep:home' %}" class="btn-3d btn-brand mt-4">PCEP testlari</a>
+</div>
+{% endfor %}
+{% endblock %}

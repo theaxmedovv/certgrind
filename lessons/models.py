@@ -2,12 +2,14 @@ from django.db import models
 
 
 class LessonProgress(models.Model):
-    """O'quvchining bitta darsdagi holati. Darslar matni fayllarda (lessons/content, lessons/frontend), shu sabab
+    """O'quvchining bitta darsdagi holati. Darslar matni fayllarda (lessons/content, lessons/html, lessons/css), shu sabab
     dars kurs va slug bilan saqlanadi."""
 
     class Course(models.TextChoices):
         PYTHON = "python", "Python"
-        FRONTEND = "frontend", "Frontend (HTML va CSS)"
+        HTML = "html", "HTML"
+        CSS = "css", "CSS"
+        FRONTEND = "frontend", "Frontend (eski kurs, HTML va CSS ga bo'lingan)"
 
     student = models.ForeignKey("students.Student", on_delete=models.CASCADE, related_name="lesson_progress",
                                 verbose_name="O'quvchi")

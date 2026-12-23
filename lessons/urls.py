@@ -1,20 +1,24 @@
 from django.urls import path
 
-from . import views
+from . import content, views
 
 app_name = "lessons"
-FRONTEND = {"course": "frontend"}
 
 urlpatterns = [
     # o'quvchi kabineti (o'qituvchi ham ko'ra oladi — o'qituvchi paneli ramkasida)
     path("darslar/", views.index, name="index"),
     path("darslar/<slug:slug>/", views.detail, name="detail"),
     path("darslar/<slug:slug>/tugatdim/", views.complete, name="complete"),
-    # Frontend: HTML va CSS darslari — xuddi shu sahifalar, boshqa kurs
-    path("frontend/", views.index, FRONTEND, name="frontend_index"),
-    path("frontend/<slug:slug>/", views.detail, FRONTEND, name="frontend_detail"),
-    path("frontend/<slug:slug>/tugatdim/", views.complete, FRONTEND, name="frontend_complete"),
     # o'qituvchi paneli
     path("panel/darslar/", views.panel, name="panel"),
-    path("panel/frontend/", views.panel, FRONTEND, name="frontend_panel"),
 ]
+
+# HTML va CSS kurslari — xuddi shu sahifalar, boshqa kurs: /html/, /html/<slug>/, /panel/html/ (CSS uchun /css/ ...)
+for _c in content.WEB_COURSES:
+    _kw, _p = {"course": _c.key}, _c.url_prefix
+    urlpatterns += [
+        path(f"{_c.key}/", views.index, _kw, name=f"{_p}index"),
+        path(f"{_c.key}/<slug:slug>/", views.detail, _kw, name=f"{_p}detail"),
+        path(f"{_c.key}/<slug:slug>/tugatdim/", views.complete, _kw, name=f"{_p}complete"),
+        path(f"panel/{_c.key}/", views.panel, _kw, name=f"{_p}panel"),
+    ]

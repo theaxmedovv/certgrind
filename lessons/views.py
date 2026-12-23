@@ -1,7 +1,7 @@
 """Darslar: o'quvchi kabinetida va o'qituvchi panelida.
 
 * Python kursi: /darslar/, /darslar/<slug>/ va /panel/darslar/;
-* Frontend (HTML va CSS) kursi: /frontend/, /frontend/<slug>/ va /panel/frontend/.
+* HTML kursi: /html/, /html/<slug>/ va /panel/html/; CSS kursi: /css/, /css/<slug>/ va /panel/css/.
 
 Sahifalar bitta: kurs URL'dagi ``course`` argumenti bilan tanlanadi (``content.COURSES``).
 """
@@ -55,7 +55,7 @@ def next_lesson(lessons, progress, course=content.PYTHON):
 
 
 def summary_for(student, course="python"):
-    """O'quvchi bosh sahifasi uchun qisqa holat (kurs: «python» yoki «frontend»)."""
+    """O'quvchi bosh sahifasi uchun qisqa holat (kurs: «python», «html» yoki «css»)."""
     course = content.COURSES[course]
     lessons = course.all_lessons()
     progress = progress_map(student, course)

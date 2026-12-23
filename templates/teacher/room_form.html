@@ -15,12 +15,13 @@
   <section x-show="step===1" class="card p-6 space-y-5">
     <label class="block"><span class="font-bold">Qaysi sinf uchun</span>
       <select name="school_class" x-model="schoolClass" class="input mt-1">
-        <option value="">Hamma uchun — o'quvchilar xona raqami va parol bilan kiradi</option>
+        <option value="" disabled>— Sinfni tanlang —</option>
         {% for c in classes %}<option value="{{ c.pk }}">{{ c.name }} sinf</option>{% endfor %}
+        <option value="all">Hamma uchun — xona raqami va parol bilan</option>
       </select>
-      <span class="muted text-sm" x-show="schoolClass" x-cloak>Xona shu sinf o'quvchilarining bosh sahifasida chiqadi: ular faqat parolni yozib kiradi. Boshqa sinf o'quvchilari bu xonaga kira olmaydi.</span></label>
-    <label class="block"><span class="font-bold">Xona nomi</span> <span class="muted text-sm">— kim uchun yoki nima uchun</span>
-      <input name="name" x-model="name" class="input mt-1" placeholder="Masalan: 7-A Sikllar nazorat ishi" maxlength="150"></label>
+      {% if not classes %}<span class="muted text-sm">Hali sinf yo'q. <a class="text-brand font-bold" href="{% url 'classes' %}">Sinf qo'shing</a> yoki «Hamma uchun» ni tanlang.</span>{% endif %}
+      <span class="muted text-sm" x-show="schoolClass && schoolClass !== 'all'" x-cloak>Xona shu sinf o'quvchilarining bosh sahifasida chiqadi: ular faqat parolni yozib kiradi. Boshqa sinf o'quvchilari bu xonaga kira olmaydi.</span>
+      <span class="muted text-sm" x-show="schoolClass === 'all'" x-cloak>Istalgan o'quvchi xona raqami va parolni yozib kiradi.</span></label>
     <label class="block"><span class="font-bold">Xona paroli</span> <span class="muted text-sm">— o'quvchilar kirishda kiritadi</span>
       <input name="password" x-model="password" class="input mt-1" maxlength="40" autocomplete="off"></label>
     <div>
@@ -130,8 +131,8 @@ function roomWizard() {
   const csrf = () => document.querySelector('[name=csrfmiddlewaretoken]').value;
   return {
     step: 1, err: '', sets, picked: {{ selected }} || null, search: '', typeF: '',
-    schoolClass: '{{ form.school_class.value|default:""|escapejs }}',
-    name: '{{ form.name.value|default:""|escapejs }}', password: '{{ form.password.value|default:""|escapejs }}',
+    schoolClass: '{% if form.for_all %}all{% else %}{{ form.school_class.value|default:""|escapejs }}{% endif %}',
+    password: '{{ form.password.value|default:""|escapejs }}',
     duration: {{ form.duration_minutes.value|default:20 }}, interval: {{ form.interval_seconds.value|default:3 }},
     powerups: {{ form.powerups_enabled.value|default_if_none:True|yesno:'true,false' }},
     steal: {{ form.steal_enabled.value|default_if_none:True|yesno:'true,false' }},
@@ -166,7 +167,8 @@ function roomWizard() {
     go(n) {
       this.err = '';
       if (n > this.step) {
-        if (this.step === 1 && (!this.name.trim() || this.password.length < 3 || !(this.duration >= 1))) { this.err = 'Xona nomi, kamida 3 belgili parol va vaqtni kiriting'; return; }
+        if (this.step === 1 && !this.schoolClass) { this.err = 'Qaysi sinf uchun ekanini tanlang'; return; }
+        if (this.step === 1 && (this.password.length < 3 || !(this.duration >= 1))) { this.err = 'Kamida 3 belgili parol va vaqtni kiriting'; return; }
         if (this.step === 2 && !this.picked) { this.err = 'To\'plamni tanlang'; return; }
         if (this.step === 3 && !(this.g5 > this.g4 && this.g4 > this.g3)) { this.err = 'Chegaralar «5» > «4» > «3» tartibida bo\'lishi kerak'; return; }
       }

@@ -58,6 +58,18 @@
     </div>
   </section>
 
+  <!-- ============ darsliklar ============ -->
+  {% if lessons_n %}
+  <a href="{% url 'pcep:lessons' %}" class="card card-hover p-4 sm:p-5 mb-8 flex items-center gap-4">
+    <span class="icon-chip solid ic-brand"><i data-lucide="book-open-text"></i></span>
+    <span class="flex-1 min-w-0">
+      <span class="block font-extrabold text-lg">PCEP darsliklari</span>
+      <span class="block text-sm muted font-semibold">{% if as_teacher %}{{ lessons_n }} ta darslik · o'quvchilarga ochiq: {{ lessons_open }} ta{% else %}{{ lessons_n }} ta darslik: mavzu, misollar va savollarni yechish usuli · o'zbekcha / English{% endif %}</span>
+    </span>
+    <span class="btn-3d btn-brand sm flex-none"><i data-lucide="book-open" class="w-4 h-4"></i> O'qish</span>
+  </a>
+  {% endif %}
+
   <!-- ============ modullar ============ -->
   <div class="flex items-end justify-between gap-3 mb-3">
     <h2 class="section-title"><i data-lucide="blocks" class="w-5 h-5 text-brand"></i> Modullar</h2>

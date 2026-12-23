@@ -17,10 +17,20 @@
         <div class="text-sm text-slate-500 font-bold">{{ student.school_class.name }} sinf</div></div>
       <a href="{% url 'home' %}" class="ml-auto text-sm text-slate-500 underline">Bosh sahifa</a>
     </div>
+    {% if wrong_class %}
+    <p class="bg-amber-50 border border-amber-200 rounded-2xl p-4 font-bold">Bu xona {{ room.school_class.name }} sinf uchun. Sen unga kira olmaysan 🙂</p>
+    <a href="{% url 'home' %}" class="btn-3d btn-brand w-full mt-4">Bosh sahifaga</a>
+    {% else %}
     <form @submit.prevent="submit" class="space-y-4">
       <div x-show="hasToken" class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-sm font-semibold">
         Sen avval kirgansan. <a href="/play/" class="underline text-brand font-extrabold">Testga qaytish →</a>
       </div>
+      {% if class_room %}
+      <div class="bg-slate-50 rounded-2xl p-3">
+        <div class="text-sm text-slate-500 font-bold">Xona</div>
+        <div class="font-kid font-extrabold text-lg">{{ room.name }}</div>
+      </div>
+      {% else %}
       <div>
         <label class="font-extrabold text-sm text-slate-600">Xona raqami</label>
         <div class="flex justify-between gap-1.5 mt-1" @paste.prevent="pasteCode($event)">
@@ -30,6 +40,7 @@
           </template>
         </div>
       </div>
+      {% endif %}
       <div>
         <label class="font-extrabold text-sm text-slate-600">Xona paroli</label>
         <input x-model="password" type="password" autocomplete="off" placeholder="••••" class="w-full border-2 border-slate-200 rounded-2xl px-4 py-3 text-lg font-bold focus:border-brand outline-none">
@@ -37,6 +48,7 @@
       <p class="text-bad-dark font-bold text-sm min-h-[1.25rem]" x-text="error" x-show="error"></p>
       <button :disabled="busy" class="btn-3d btn-ok w-full text-xl py-4">Tayyorman! 🚀</button>
     </form>
+    {% endif %}
   </div>
 </div>
 
@@ -74,7 +86,7 @@ function joinForm() {
         const d = await r.json();
         if (!d.ok) {
           this.busy = false;
-          const friendly = { auth: "Parol yoki xona raqami noto'g'ri, yana urinib ko'r 🙂", finished: 'Bu test allaqachon tugagan 🙂' };
+          const friendly = { auth: {% if class_room %}"Parol noto'g'ri, yana urinib ko'r 🙂"{% else %}"Parol yoki xona raqami noto'g'ri, yana urinib ko'r 🙂"{% endif %}, finished: 'Bu test allaqachon tugagan 🙂' };
           return this.fail(friendly[d.code] || d.message);
         }
         localStorage.setItem('pt', d.token);

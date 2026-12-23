@@ -1,0 +1,95 @@
+{% extends base_template|default:"student/base.html" %}
+{% block title %}{{ v.title }} — PCEP darsliklari — Bilimdon{% endblock %}
+{% block content %}
+<div class="read-progress" aria-hidden="true"></div>
+<nav class="flex items-center gap-2 text-sm font-bold muted mb-4 min-w-0" aria-label="Sahifa yo'li">
+  <a href="{% url 'pcep:lessons' %}" class="inline-flex items-center gap-1.5 hover:text-brand flex-none"><i data-lucide="arrow-left" class="w-4 h-4"></i> {{ ui.back }}</a>
+  <span aria-hidden="true">·</span><span class="truncate">{{ ui.group }}</span>
+</nav>
+
+{% if as_teacher %}
+<div class="card p-4 mb-5 flex flex-wrap items-center gap-3 {% if is_open %}border-ok/50{% else %}border-sun/70{% endif %}">
+  <span class="icon-chip sm {% if is_open %}ic-ok{% else %}ic-sun{% endif %}"><i data-lucide="{% if is_open %}lock-open{% else %}lock{% endif %}"></i></span>
+  <p class="flex-1 min-w-[14rem] text-sm font-semibold">{% if is_open %}Bu darslik o'quvchilarga ochiq.{% else %}Bu darslik o'quvchilarga hali yopiq: ular uni ro'yxatda ko'rmaydi.{% endif %}</p>
+  <form method="post" action="{% url 'pcep:manage_lessons_set' %}">{% csrf_token %}
+    <input type="hidden" name="darslik" value="{{ lesson.slug }}"><input type="hidden" name="next" value="darslik">
+    <input type="hidden" name="holat" value="{% if is_open %}yop{% else %}och{% endif %}">
+    <button class="btn-3d {% if is_open %}btn-ghost{% else %}btn-ok{% endif %} sm"><i data-lucide="{% if is_open %}lock{% else %}lock-open{% endif %}" class="w-4 h-4"></i> {% if is_open %}Yopish{% else %}O'quvchilarga ochish{% endif %}</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="grid lg:grid-cols-[minmax(0,1fr)_15.5rem] gap-8 items-start">
+  <article class="min-w-0">
+    <header class="card p-6 sm:p-7 mb-7 relative overflow-hidden">
+      <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-brand/10 pointer-events-none"></div>
+      <div class="relative">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="eyebrow">{{ ui.eyebrow }}</div>
+          <div class="seg" role="group" aria-label="Til / Language">{% for x in langs %}<a href="{{ x.url }}" class="{% if x.active %}on{% endif %}" {% if x.active %}aria-current="true"{% endif %}>{{ x.name }}</a>{% endfor %}</div>
+        </div>
+        <h1 class="font-kid font-extrabold text-3xl sm:text-[2.4rem] mt-2 leading-tight" lang="{{ lang }}">{{ v.title }}</h1>
+        <p class="muted font-semibold mt-2 max-w-2xl" lang="{{ lang }}">{{ v.summary }}</p>
+        <div class="flex flex-wrap gap-2 mt-4">
+          <span class="pill pill-gray"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ~{{ lesson.minutes }} {{ ui.minutes }}</span>
+          {% if v.quiz_count %}<span class="pill pill-brand"><i data-lucide="circle-help" class="w-3.5 h-3.5"></i> {{ ui.questions }}</span>{% endif %}
+          <span class="pill pill-gray"><i data-lucide="square-terminal" class="w-3.5 h-3.5"></i> {{ ui.runnable }}</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="lesson-body" lang="{{ lang }}">{{ v.html }}</div>
+
+    {% if test_n %}
+    <section class="card p-5 sm:p-6 mt-10 flex flex-col sm:flex-row sm:items-center gap-4">
+      <span class="icon-chip lg ic-brand"><i data-lucide="target"></i></span>
+      <div class="flex-1 min-w-0">
+        <div class="font-kid font-extrabold text-xl">{{ ui.try_title }}</div>
+        <div class="text-sm muted font-semibold">{{ ui.try_text }}</div>
+      </div>
+      <form method="post" action="{% url 'pcep:start' lesson.module %}">{% csrf_token %}<input type="hidden" name="size" value="10">
+        <button class="btn-3d btn-ok"><i data-lucide="play" class="w-5 h-5"></i> {{ ui.try_btn }}</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <nav class="grid sm:grid-cols-2 gap-3 mt-4" aria-label="{{ ui.back }}">
+      {% if prev %}
+      <a href="{% url 'pcep:lesson' prev.slug %}" class="lesson-row">
+        <i data-lucide="arrow-left" class="w-5 h-5 muted flex-none"></i>
+        <span class="min-w-0"><span class="block text-xs font-bold muted">{{ ui.prev }}</span><span class="block font-extrabold truncate">{{ prev.number }}. {{ prev_t.title }}</span></span>
+      </a>
+      {% else %}<span class="hidden sm:block"></span>{% endif %}
+      {% if next %}
+      <a href="{% url 'pcep:lesson' next.slug %}" class="lesson-row justify-end text-right">
+        <span class="min-w-0"><span class="block text-xs font-bold muted">{{ ui.next }}</span><span class="block font-extrabold truncate">{{ next.number }}. {{ next_t.title }}</span></span>
+        <i data-lucide="arrow-right" class="w-5 h-5 muted flex-none"></i>
+      </a>
+      {% endif %}
+    </nav>
+  </article>
+
+  <aside class="hidden lg:block sticky top-24 space-y-5">
+    {% if v.toc %}
+    <div>
+      <div class="text-xs font-extrabold uppercase tracking-wider muted mb-2 px-1">{{ ui.toc }}</div>
+      <nav class="lesson-toc space-y-0.5" aria-label="{{ ui.toc }}">{% for t in v.toc %}<a href="#{{ t.id }}">{{ t.name }}</a>{% endfor %}</nav>
+    </div>
+    {% endif %}
+    <div class="card p-3.5">
+      <div class="text-xs font-extrabold uppercase tracking-wider muted mb-2 px-1">{{ ui.group }}</div>
+      <div class="space-y-0.5">
+        {% for x in group_rows %}
+        <a href="{% url 'pcep:lesson' x.l.slug %}" class="flex items-center gap-2 p-1.5 rounded-xl text-sm font-semibold {% if x.l.slug == lesson.slug %}bg-brand/10 text-brand{% else %}hover:bg-soft{% endif %}">
+          <span class="lesson-num sm">{{ x.l.number }}</span><span class="truncate">{{ x.t.title }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="/static/js/lessons.js?v=6"></script>
+{% endblock %}

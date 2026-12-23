@@ -35,6 +35,14 @@ def snapshot_question(question):
     }
 
 
+def room_name(question_set, school_class=None):
+    """Xona nomi o'qituvchi yozmaydi: sinf va to'plam nomidan tuziladi («7-A sinf — Sikllar»)."""
+    name = question_set.name
+    if school_class is not None:
+        name = f"{school_class.name} sinf — {name}"
+    return name[: Room._meta.get_field("name").max_length]
+
+
 @transaction.atomic
 def create_room_with_questions(teacher, data, questions, question_set=None):
     """data: name, password va Room maydonlari. Tanlangan savollarning NUSXASI saqlanadi."""

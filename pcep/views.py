@@ -16,6 +16,7 @@ from students import auth
 from students.auth import current_student, shell
 
 from . import services
+from .lesson_views import open_slugs, visible_lessons
 from .models import PcepAttempt, PcepModule, PcepQuestion
 from .modules import to_number
 
@@ -57,6 +58,9 @@ def home(request):
         pass_percent=services.PASS_PERCENT,
         exam={"total": services.EXAM_TOTAL, "minutes": services.EXAM_SECONDS // 60},
     )
+    opened = open_slugs()                  # darsliklar: o'quvchiga faqat o'qituvchi ochganlari
+    ctx["lessons_n"] = len(visible_lessons(ctx["as_teacher"], opened))
+    ctx["lessons_open"] = sum(1 for x in visible_lessons(True) if x.slug in opened)
     return render(request, "pcep/home.html", ctx)
 
 

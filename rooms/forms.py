@@ -2,6 +2,9 @@ from django import forms
 
 from .models import Room
 
+# «Qaysi sinf uchun» ro'yxatidagi «Hamma uchun» tanlovi (sinf o'rniga)
+FOR_ALL = "all"
+
 
 class RoomForm(forms.ModelForm):
     password = forms.CharField(label="Xona paroli", min_length=3, max_length=40)
@@ -13,7 +16,6 @@ class RoomForm(forms.ModelForm):
         model = Room
         fields = [
             "school_class",
-            "name",
             "duration_minutes",
             "interval_seconds",
             "powerups_enabled",
@@ -26,7 +28,6 @@ class RoomForm(forms.ModelForm):
         ]
         labels = {
             "school_class": "Qaysi sinf uchun",
-            "name": "Xona nomi",
             "duration_minutes": "Umumiy vaqt (daqiqa)",
             "interval_seconds": "Oraliq ekran vaqti (1–10 soniya)",
             "powerups_enabled": "Maxfiy kod (super-kuchlar) yoqilgan",
@@ -38,10 +39,20 @@ class RoomForm(forms.ModelForm):
             "freeze_max_seconds": "Muzlatish: eng ko'p (soniya)",
         }
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, data=None, *args, **kwargs):
+        # Sinf tanlash shart; sinfsiz xona faqat «Hamma uchun» ataylab tanlansa ochiladi.
+        self.for_all = bool(data) and data.get("school_class") == FOR_ALL
+        if self.for_all:
+            data = data.copy()
+            data["school_class"] = ""
+        super().__init__(data, *args, **kwargs)
         self.fields["school_class"].required = False
-        self.fields["school_class"].empty_label = "Hamma uchun (xona raqami + parol)"
+
+    def clean_school_class(self):
+        v = self.cleaned_data.get("school_class")
+        if v is None and not self.for_all:
+            raise forms.ValidationError("Sinfni tanlang")
+        return v
 
     def clean_duration_minutes(self):
         v = self.cleaned_data["duration_minutes"]

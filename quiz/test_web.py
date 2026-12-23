@@ -64,14 +64,14 @@ def test_question_create_validation(teacher_client):
 def test_teacher_pages_and_room_flow(teacher_client):
     client, user = teacher_client
     qs = make_questions(user, 3)
-    SchoolClass.objects.create(name="7-A")
+    cls = SchoolClass.objects.create(name="7-A")
     qset = sets.save_set(user, qs[0].topic.subject, "To'plam", "topic", [qs[0].topic], 3, "equal", None, qs)
     for name in ("dashboard", "question_list", "question_create", "question_import", "classes", "room_create", "room_list", "results_list", "stats_list", "settings", "password_change"):
         assert client.get(reverse(name)).status_code == 200, name
     r = client.post(
         reverse("room_create"),
         {
-            "name": "Xona 1", "password": "abc", "duration_minutes": 15, "interval_seconds": 3,
+            "school_class": cls.pk, "password": "abc", "duration_minutes": 15, "interval_seconds": 3,
             "powerups_enabled": "on", "steal_enabled": "on", "freeze_enabled": "on",
             "steal_min_percent": 5, "steal_max_percent": 20, "freeze_min_seconds": 5, "freeze_max_seconds": 15,
             "grade_5": 86, "grade_4": 71, "grade_3": 56, "question_set": qset.pk,
@@ -231,7 +231,7 @@ def test_room_create_validation_and_inline_set(teacher_client):
     qs = make_questions(user, 12)
     topic = qs[0].topic
     base = {
-        "name": "X", "password": "abc", "duration_minutes": 10, "interval_seconds": 3,
+        "school_class": "all", "password": "abc", "duration_minutes": 10, "interval_seconds": 3,
         "steal_min_percent": 5, "steal_max_percent": 20, "freeze_min_seconds": 5, "freeze_max_seconds": 15,
         "grade_5": 86, "grade_4": 71, "grade_3": 56,
     }
