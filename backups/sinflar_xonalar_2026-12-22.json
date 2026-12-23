@@ -1,0 +1,104 @@
+{
+  "izoh": "Sinflar qayta nomlanishi va xonalar sinfga bog'lanishidan oldingi holat (22.12.2026)",
+  "classes": {
+    "1": "5-A",
+    "9": "5-A sinf",
+    "8": "6-A",
+    "6": "6A1",
+    "7": "7A1"
+  },
+  "rooms": {
+    "35": {
+      "name": "5-A Sebzor",
+      "school_class_id": null
+    },
+    "34": {
+      "name": "5-A",
+      "school_class_id": null
+    },
+    "32": {
+      "name": "7-A",
+      "school_class_id": null
+    },
+    "31": {
+      "name": "7-A",
+      "school_class_id": null
+    },
+    "30": {
+      "name": "5-A-Y",
+      "school_class_id": null
+    },
+    "29": {
+      "name": "5-A Y",
+      "school_class_id": null
+    },
+    "27": {
+      "name": "6-A",
+      "school_class_id": null
+    },
+    "25": {
+      "name": "5-A",
+      "school_class_id": null
+    },
+    "24": {
+      "name": "6-A",
+      "school_class_id": null
+    },
+    "23": {
+      "name": "6-A",
+      "school_class_id": null
+    },
+    "22": {
+      "name": "5-A",
+      "school_class_id": null
+    },
+    "21": {
+      "name": "6-A",
+      "school_class_id": null
+    },
+    "20": {
+      "name": "6A1",
+      "school_class_id": null
+    },
+    "18": {
+      "name": "6A1",
+      "school_class_id": null
+    },
+    "17": {
+      "name": "6A1",
+      "school_class_id": null
+    },
+    "16": {
+      "name": "6A-sinf",
+      "school_class_id": null
+    },
+    "15": {
+      "name": "6A1",
+      "school_class_id": null
+    },
+    "13": {
+      "name": "6A1",
+      "school_class_id": null
+    },
+    "10": {
+      "name": "6A1",
+      "school_class_id": null
+    },
+    "8": {
+      "name": "qoshimcha",
+      "school_class_id": null
+    },
+    "7": {
+      "name": "5-A3",
+      "school_class_id": null
+    },
+    "6": {
+      "name": "5-A",
+      "school_class_id": null
+    },
+    "5": {
+      "name": "6A1",
+      "school_class_id": null
+    }
+  }
+}
